@@ -1,10 +1,10 @@
-[![SquadSwipe — Find your next teammate. Play the beta](assets/squadswipe.png)](https://squadswipe.pages.dev/)
+[![SquadSwipe — Find your next teammate. Join free](assets/squadswipe.png)](https://squadswipe.pages.dev/)
 
 <div align="center">
 
 ## [🎮 Open SquadSwipe — Play online](https://squadswipe.pages.dev/)
 
-Free public beta · 18+ · Works in your browser
+Free to join · 18+ · Works in your browser
 
 </div>
 
@@ -20,7 +20,7 @@ Maybe you need a third for ranked, a co-op partner who won’t skip the cutscene
 
 ---
 
-The [live beta](https://squadswipe.pages.dev/) runs on Cloudflare Pages and Supabase. Email addresses are unverified and password resets are unavailable during the beta.
+The [live app](https://squadswipe.pages.dev/) runs on Cloudflare Pages and Supabase. Email addresses are unverified and password resets are unavailable.
 
 <details>
 <summary>For developers</summary>
