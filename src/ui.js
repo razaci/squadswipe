@@ -48,7 +48,7 @@ function draw(){
  }else{
  M.innerHTML+=list.filter(p=>tab===3?p.matched||p.request:state.saved.includes(p.id)).map(p=>`<div class=panel><div class=row><div class=wrap>${avatar(p)}<b>${E(p.name)}<br><small>${p.matched?'Matched':p.invite?'Play invite':p.request?'Team request':'Saved'}</small></b></div><div class=wrap>${p.matched?B('Chat',`openChat('${p.id}')`,'primary'):state.likes.includes(p.id)?'Pending':B('Team up',`choose('like','${p.id}')`,'primary')}${p.request?act('Decline','pass',p.id):''}${tab===4?act('Remove','save',p.id):''}${B('More',`more('${p.id}')`)}</div></div><p>${E(state.logs[p.id]?.at(-1)?.text||p.bio)}</p></div>`).join('')||'<div class=panel>'+(tab===3?'Mutual matches and play invites will appear here.':'Bookmark players in Discover to find them here.')+'</div>'
  }
- M.innerHTML+=`<center style="margin-top:24px">${B(mode?'Beta account · '+E(me.name):'Demo mode · Sample players',mode?'profile()':'demoMenu()','bare','Info')}</center>`
+ M.innerHTML+=`<center style="margin-top:24px">${B(mode?'Account · '+E(me.name):'Demo mode · Sample players',mode?'profile()':'demoMenu()','bare','Info')}</center>`
  if(tab===0&&current)gesture()
 }
 function card(p){
@@ -87,7 +87,7 @@ function more(j){
  (p.matched?state.votes.includes(j)?'<p>Endorsed</p>':B('Endorse teammate',`sync('vote','${j}');closeBox()`):B('Invite to play now',`choose('invite','${j}')`,'primary'))+
  B('Block player',`block('${j}')`)+B('Report and block',`block('${j}',true)`))
 }
-function block(j,report=false){modal('Hide this player?',`<p>This hides their profile, messages and shared groups permanently. ${report?(mode?'A report will be stored for the beta operator.':'Demo reports stay in this browser.'):''}</p><form>${report?'<textarea required maxlength=500 placeholder="What happened?" name=reason></textarea>':''}<button class=primary>Confirm block</button></form>`);submit(f=>sync(report?'report':'block',j,f.get('reason')))}
+function block(j,report=false){modal('Hide this player?',`<p>This hides their profile, messages and shared groups permanently. ${report?(mode?'A report will be stored for the site operator.':'Demo reports stay in this browser.'):''}</p><form>${report?'<textarea required maxlength=500 placeholder="What happened?" name=reason></textarea>':''}<button class=primary>Confirm block</button></form>`);submit(f=>sync(report?'report':'block',j,f.get('reason')))}
 function openChat(j){
  chat=j;modal(E(people[j]?.name||state.rooms[j].title),`<div class=log></div>${B('Share Discord invite','discordInvite()','bare')}<form><input required maxlength=600 name=text placeholder="Write a message…" autocomplete=off><button class=primary>Send</button></form>`)
  showLog();D.querySelector('form').onsubmit=async e=>{e.preventDefault();let input=D.querySelector('input');if(await sync('msg',j,input.value))input.value='';input.focus()}
@@ -121,14 +121,14 @@ function profile(register=false){
 function loginPage(){
  $('header').innerHTML='<div class=brand><i>'+I('Gamepad2')+'</i>Squad<em>Swipe</em></div>'
  M.innerHTML=`<div class="welcome">
- <a class="poster" href="/?demo" aria-label="Play the beta with sample players"><img src="/squad-banner.png" width="2172" height="724" fetchpriority="high" alt="SquadSwipe — Find your next teammate. Play the beta"></a>
- <div class="entry"><section class="pitch"><div class="label"><em>Free public beta · 18+</em></div>
+ <a class="poster" href="#join" onclick="event.preventDefault();profile(true)" aria-label="Join SquadSwipe free"><img src="/squad-banner.png?v=free" width="2172" height="724" fetchpriority="high" alt="SquadSwipe — Find your next teammate. Join free"></a>
+ <div class="entry"><section class="pitch"><div class="label"><em>Free to join · 18+</em></div>
  <h1>Everyone’s offline.<br>You’ve got two hours.<br><em>Who’s in?</em></h1>
  <p>Need a third for ranked or a co-op partner who won’t skip the cutscenes? Find players who share your games, your schedule, and your idea of a good time.</p>
  <p>Swipe right to team up. When you both say yes, chat opens. Start a lobby tonight or plan your next session.</p>
  <div class="wrap">${B('Create account','profile(true)','primary','Gamepad2')}<a href="/?demo">Try the demo ↗</a></div></section>
  <section class="panel"><h2>Sign in</h2><form>${credentials}<button class=primary>Sign in</button></form>
- <small>Email addresses are unverified and password resets are unavailable during the beta.</small><p id=error></p></section></div></div>`
+ <small>Email addresses are unverified and password resets are unavailable.</small><p id=error></p></section></div></div>`
  M.querySelector('form').onsubmit=e=>{e.preventDefault();tab=0;sync('login',undefined,null,Object.fromEntries(new FormData(e.target)))}
 }
 function demoMenu(){modal('Demo mode','<p>Players and replies are simulated. Changes stay in this browser. Open the main site to sign in.</p>'+B('Edit demo profile','profile()')+B('Reset all demo data',"if(confirm('Erase demo changes?')){localStorage.removeItem('squadV1');location.reload()}"))}
@@ -180,7 +180,7 @@ const invitePattern=/^https:\/\/(?:discord\.gg\/|discord\.com\/invite\/)[a-zA-Z0
 function discordLink(t){return invitePattern.test(t)?`<a href="${E(t)}" target="_blank" rel="noopener noreferrer">Join on Discord ↗</a>`:E(t)}
 function discordInvite(){let t=prompt('Paste a Discord invite link to preview it in your message. Only share links you trust.')?.trim();if(!t)return;if(!invitePattern.test(t))return alert('Use https://discord.gg/code or https://discord.com/invite/code');D.querySelector('[name=text]').value=t}
 function preferences(){
- modal('Preferences',`<p>Browser alerts work while SquadSwipe is open.</p>${B(localStorage.alerts==='on'?'Disable alerts':'Enable alerts','toggleAlerts()')}<div class=label>SquadSwipe Plus · Free preview</div><p>Try premium colors on this device. No subscription or charge.</p><div class="wrap settings">${['Lime','Ice','Sunset'].map((t,i)=>B(t,'theme('+i+')',Number(localStorage.theme||0)===i?'selected':'')).join('')}</div>`)
+ modal('Preferences',`<p>Browser alerts work while SquadSwipe is open.</p>${B(localStorage.alerts==='on'?'Disable alerts':'Enable alerts','toggleAlerts()')}<div class=label>Theme color</div><p>Choose a color for this device.</p><div class="wrap settings">${['Lime','Ice','Sunset'].map((t,i)=>B(t,'theme('+i+')',Number(localStorage.theme||0)===i?'selected':'')).join('')}</div>`)
 }
 function theme(i){localStorage.theme=i;document.body.style.setProperty('--lime',['#c0ff56','#68e9ff','#ffad77'][i]);preferences()}
 if(localStorage.theme)document.body.style.setProperty('--lime',['#c0ff56','#68e9ff','#ffad77'][Number(localStorage.theme)])

@@ -245,7 +245,7 @@ const invitePattern=/^https:\/\/(?:discord\.gg\/|discord\.com\/invite\/)[a-zA-Z0
 function discordLink(t){return invitePattern.test(t)?`<a href="${E(t)}" target="_blank" rel="noopener noreferrer">Join on Discord ↗</a>`:E(t)}
 function discordInvite(){let t=prompt('Paste a Discord invite link to preview it in your message. Only share links you trust.')?.trim();if(!t)return;if(!invitePattern.test(t))return alert('Use https://discord.gg/code or https://discord.com/invite/code');D.querySelector('[name=text]').value=t}
 function preferences(){
- modal('Preferences',`<p>Browser alerts work while SquadSwipe is open.</p>${B(localStorage.alerts==='on'?'Disable alerts':'Enable alerts','toggleAlerts()')}<div class=label>SquadSwipe Plus · Free preview</div><p>Try premium colors on this device. No subscription or charge.</p><div class="wrap settings">${['Lime','Ice','Sunset'].map((t,i)=>B(t,'theme('+i+')',Number(localStorage.theme||0)===i?'selected':'')).join('')}</div>`)
+ modal('Preferences',`<p>Browser alerts work while SquadSwipe is open.</p>${B(localStorage.alerts==='on'?'Disable alerts':'Enable alerts','toggleAlerts()')}<div class=label>Theme color</div><p>Choose a color for this device.</p><div class="wrap settings">${['Lime','Ice','Sunset'].map((t,i)=>B(t,'theme('+i+')',Number(localStorage.theme||0)===i?'selected':'')).join('')}</div>`)
 }
 function theme(i){localStorage.theme=i;document.body.style.setProperty('--lime',['#c0ff56','#68e9ff','#ffad77'][i]);preferences()}
 if(localStorage.theme)document.body.style.setProperty('--lime',['#c0ff56','#68e9ff','#ffad77'][Number(localStorage.theme)])

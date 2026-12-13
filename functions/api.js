@@ -6,7 +6,7 @@ export async function onRequestPost({request,env}){
  const fail=error=>reply({error})
  if(request.headers.get('Origin')!==new URL(request.url).origin||request.headers.get('Content-Type')!=='application/json')return fail('Wrong origin or request type.')
  const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:pub,SUPABASE_SECRET_KEY:key}=env
- if(!url||!pub||!key)return fail('The beta is awaiting database configuration. Try sample players.')
+ if(!url||!pub||!key)return fail('Account services are temporarily unavailable. Try sample players.')
  const auth=async(path,body,token)=>fetch(url+'/auth/v1/'+path,{method:body?'POST':'GET',headers:{...json,apikey:pub,...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined})
  const cookie=(token='',seconds=0)=>headers.set('Set-Cookie','__Host-squad='+token+'; Max-Age='+seconds+'; Path=/; Secure; HttpOnly; SameSite=Strict')
  try{
@@ -44,7 +44,7 @@ export async function onRequestPost({request,env}){
  }else if(!['login','register'].includes(a))update(db,id,body)
  if(!u||touch||(a&&a!=='login')){
  const payload=JSON.stringify({rev:row.rev+1,payload:db})
- if(new TextEncoder().encode(payload).length>1800000)return fail('Private beta capacity reached.')
+ if(new TextEncoder().encode(payload).length>1800000)return fail('Storage is full. Please try again later.')
  const saved=await fetch(endpoint+'&rev=eq.'+row.rev+'&select=rev',{method:'PATCH',headers:{...json,apikey:key,Prefer:'return=representation'},body:payload})
  if(!saved.ok)return fail('Unable to save.')
  if(!(await saved.json()).length)continue
