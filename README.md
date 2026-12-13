@@ -2,7 +2,7 @@
 
 <div align="center">
 
-**[Find your squad ↗](https://squadswipe.pages.dev/) · [Try it without an account](https://squadswipe.pages.dev/?demo)**
+## [🎮 Open SquadSwipe — Play online](https://squadswipe.pages.dev/)
 
 Free public beta · 18+ · Works in your browser
 
@@ -25,6 +25,6 @@ The [live beta](https://squadswipe.pages.dev/) runs on Cloudflare Pages and Supa
 <details>
 <summary>For developers</summary>
 
-The [production branch](https://github.com/razaci/squadswipe/tree/codex/cloudflare-beta) contains the app, API, and database setup. The main branch contains a standalone demo with simulated players and browser-local storage.
+The [production branch](https://github.com/razaci/squadswipe/tree/codex/cloudflare-beta) contains the app, API, and database setup. The [GitHub Pages homepage](https://razaci.github.io/squadswipe/) links directly to the live app.
 
 </details>
