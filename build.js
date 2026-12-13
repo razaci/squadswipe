@@ -6,5 +6,5 @@ const art=demo.match(/background-image:url\((data:image[^)]+)\)/)[1]
 const icons=demo.match(/const icons=(.*?), \$=s=>/)[1]
 const html=read('src/base.html').replace('ART',art).replace('ICONS',()=>icons)+'<script>'+read('src/core.js')+read('src/ui.js')+'</script></html>'
 fs.writeFileSync('dist/index.html',html)
-for(const name of ['icon192.png','icon512.png','manifest.webmanifest','Lucide-LICENSE.txt','sw.js'])fs.copyFileSync(name,'dist/'+name)
+for(const name of ['squad-banner.png','icon192.png','icon512.png','manifest.webmanifest','Lucide-LICENSE.txt','sw.js'])fs.copyFileSync(name,'dist/'+name)
 fs.writeFileSync('dist/_routes.json',JSON.stringify({version:1,include:['/api'],exclude:[]}))

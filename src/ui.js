@@ -120,7 +120,15 @@ function profile(register=false){
 }
 function loginPage(){
  $('header').innerHTML='<div class=brand><i>'+I('Gamepad2')+'</i>Squad<em>Swipe</em></div>'
- M.innerHTML=`<section class=panel style="max-width:450px;margin:auto"><h1>Find your squad</h1><p>SquadSwipe beta · Adults 18+</p><small>Email addresses are unverified. Password resets are unavailable during the beta. Keep your password in a safe place.</small><form>${credentials}<button class=primary>Sign in</button></form><br><div class=wrap>${B('Create account','profile(true)')}<a href="/?demo" style="color:var(--lime)">Try sample players</a></div><p id=error></p></section>`
+ M.innerHTML=`<div class="welcome">
+ <a class="poster" href="/?demo" aria-label="Play the beta with sample players"><img src="/squad-banner.png" width="2172" height="724" fetchpriority="high" alt="SquadSwipe — Find your next teammate. Play the beta"></a>
+ <div class="entry"><section class="pitch"><div class="label"><em>Free public beta · 18+</em></div>
+ <h1>Everyone’s offline.<br>You’ve got two hours.<br><em>Who’s in?</em></h1>
+ <p>Need a third for ranked or a co-op partner who won’t skip the cutscenes? Find players who share your games, your schedule, and your idea of a good time.</p>
+ <p>Swipe right to team up. When you both say yes, chat opens. Start a lobby tonight or plan your next session.</p>
+ <div class="wrap">${B('Create account','profile(true)','primary','Gamepad2')}<a href="/?demo">Try the demo ↗</a></div></section>
+ <section class="panel"><h2>Sign in</h2><form>${credentials}<button class=primary>Sign in</button></form>
+ <small>Email addresses are unverified and password resets are unavailable during the beta.</small><p id=error></p></section></div></div>`
  M.querySelector('form').onsubmit=e=>{e.preventDefault();tab=0;sync('login',undefined,null,Object.fromEntries(new FormData(e.target)))}
 }
 function demoMenu(){modal('Demo mode','<p>Players and replies are simulated. Changes stay in this browser. Open the main site to sign in.</p>'+B('Edit demo profile','profile()')+B('Reset all demo data',"if(confirm('Erase demo changes?')){localStorage.removeItem('squadV1');location.reload()}"))}
