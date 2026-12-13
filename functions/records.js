@@ -9,8 +9,12 @@ export function delta(before,db){
 }
 export function purge(db,id){
  delete db.users[id]
+ for(const u of Object.values(db.users))for(const p of u.posts||[])delete p.votes[id]
  for(const u of Object.values(db.users))for(const k of ['saved','blocked','likes','invites','passed','votes','friends'])if(u[k])u[k]=u[k].filter(x=>x!==id)
  for(const [k,r] of Object.entries(db.rooms)){
+ for(const key of ['roles','ready','picks'])if(r[key])delete r[key][id]
+ if(r.invited)r.invited=r.invited.filter(x=>x!==id)
+ if(r.champion===id)delete r.champion
  r.members=r.members.filter(x=>x!==id)
  if(!r.members.length)delete db.rooms[k]
  }

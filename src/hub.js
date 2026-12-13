@@ -27,7 +27,7 @@ function eraseForm(){
 function moderation(){
  if(!state.admin)return
  const {reports,roster}=state.admin
- modal('Moderator dashboard',`<p>${roster.length} players · ${reports.length} open reports</p>`+roster.filter(v=>v.j!==me.id).sort((a,b)=>reports.filter(r=>r.j===b.j).length-reports.filter(r=>r.j===a.j).length).map(v=>{
+ modal('Moderator dashboard',commandCenter()+`<p>${roster.length} players · ${reports.length} open reports</p>`+roster.filter(v=>v.j!==me.id).sort((a,b)=>reports.filter(r=>r.j===b.j).length-reports.filter(r=>r.j===a.j).length).map(v=>{
  const matches=reports.filter(r=>r.j===v.j)
  return `<section class=panel><b>${E(v.name)}</b> · ${v.until>Date.now()?'Restricted':'Active'}${matches.map(r=>'<p>'+E(r.data)+'</p>').join('')}<div class=wrap>${(v.until>Date.now()?['restore']:['suspend','ban']).concat(matches.length?['resolve']:[]).map(a=>B(a==='suspend'?'Suspend 24h':a,`decide('${v.j}','${a}')`)).join('')}</div></section>`
  }).join(''))
@@ -43,10 +43,10 @@ function extras(p){
  const urls={Steam:'https://steamcommunity.com/id/',Twitch:'https://www.twitch.tv/',Xbox:'https://www.xbox.com/play/user/'}
  return urls[k]?`<a class=linkout target=_blank rel="noreferrer" href="${urls[k]+encodeURIComponent(v)}">${k} · ${E(v)}</a>`:E(k+' · '+v)
  })
- return scene(p)+badges(p)+`<div class=wrap>${p.games.map(cover).join('')}</div><p>${E(p.times.join(' · '))} · ${E(p.region)}</p><div class=wrap>${handles.join(' ')}</div>`
+ return scene(p)+identityLine(p)+badges(p)+`<div class=wrap>${p.games.map(cover).join('')}</div><p>${E(p.times.join(' · '))} · ${E(p.region)}</p><div class=wrap>${handles.join(' ')}</div>`
 }
 function customize(p){
- return `<details class=sheet><summary>Customize profile & gaming links</summary><div id=scenePreview>${scene(p)}</div>${select('Profile background','theme',themes,p.theme)}<label>Custom banner<input type=file accept="image/jpeg,image/png,image/webp" onchange="uploadBanner(this)"></label>${B('Use theme instead',"banner='';document.getElementById('scenePreview').innerHTML=''","mini")}${select('Personality','vibe',vibes,p.vibe)}${select('Status','status',moods,p.status)}${select('Playing now','playing',['',...games],p.playing)}<small>Pick a favorite game or leave blank. Your gaming handles are public to players who see your profile. Links are self-reported.</small>${['Steam','Xbox','Discord','Twitch'].map(k=>`<label>${k==='Steam'?'Steam custom profile name':k}<input name="${k}" maxlength=32 pattern="[a-zA-Z0-9_ .#\\-]{2,32}" value="${E(p.handles?.[k]||'')}"></label>`).join('')}</details>`
+ return `<details class=sheet><summary>Customize profile & gaming links</summary><div id=scenePreview>${scene(p)}</div>${select('Profile background','theme',themes,p.theme)}<label>Custom banner<input type=file accept="image/jpeg,image/png,image/webp" onchange="uploadBanner(this)"></label>${B('Use theme instead',"banner='';document.getElementById('scenePreview').innerHTML=''","mini")}<label>Status message<input name=headline maxlength=75 value="${E(p.headline||'')}"></label><label>Proudest achievement<input name=achievement maxlength=90 value="${E(p.achievement||'')}"></label>${select('Looking for','goal',goalsList,p.goal)}${select('Communication','comms',commsList,p.comms)}${select('Platform preference','cross',crossList,p.cross)}<label><input type=checkbox name=zone ${Number.isInteger(p.zone)?'checked':''}> Share UTC offset for scheduling</label>${select('Personality','vibe',vibes,p.vibe)}${select('Status','status',moods,p.status)}${select('Playing now','playing',['',...games],p.playing)}<small>Pick a favorite game or leave blank. Your gaming handles are public to players who see your profile. Links are self-reported.</small>${['Steam','Xbox','Discord','Twitch'].map(k=>`<label>${k==='Steam'?'Steam custom profile name':k}<input name="${k}" maxlength=32 pattern="[a-zA-Z0-9_ .#\\-]{2,32}" value="${E(p.handles?.[k]||'')}"></label>`).join('')}</details>`
 }
 async function uploadBanner(el){
  const file=el.files[0];if(!file)return
@@ -60,13 +60,13 @@ async function uploadBanner(el){
  }catch{alert('Choose a smaller JPG, PNG or WebP.')}finally{btn.disabled=false}
 }
 function personalize(f){
- return {theme:f.get('theme'),banner,playing:f.get('playing'),status:f.get('status'),vibe:f.get('vibe'),handles:Object.fromEntries(['Steam','Xbox','Discord','Twitch'].map(k=>[k,f.get(k)]))}
+ return {headline:f.get('headline'),achievement:f.get('achievement'),goal:f.get('goal'),cross:f.get('cross'),comms:f.get('comms'),zone:f.has('zone')?-new Date().getTimezoneOffset():null,theme:f.get('theme'),banner,playing:f.get('playing'),status:f.get('status'),vibe:f.get('vibe'),handles:Object.fromEntries(['Steam','Xbox','Discord','Twitch'].map(k=>[k,f.get(k)]))}
 }
 
 let section='',radarGame='',tonight=false
 function sectionBar(){
- const options=[['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users']]
- return '<div class=clubBar>'+options.map(([k,t,i])=>B(t,`hub('${k}')`,section===k?'active':'',i)).join('')+'</div>'
+ const options=[['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users'],['Pulse','Activity','Sparkles'],['Party','Party Finder','Gamepad2']]
+ return (state.news?'<section class=sheet>'+E(state.news)+'</section>':'')+'<div class=clubBar><a class=badge href=/arcade target=_blank rel=noopener>⚡ Arcade ↗</a>'+options.map(([k,t,i])=>B(t,`hub('${k}')`,section===k?'active':'',i)).join('')+'</div>'
 }
 function hub(k){closeBox();section=section===k?'':k;draw()}
 function tonightRange(start,end){
@@ -104,7 +104,7 @@ function quick(){
 function badges(p){return `<div class=wrap>${(p.badges||[]).map(b=>'<span class=badge>'+I('Trophy')+' '+E(b)+'</span>').join('')}</div>`}
 function locker(){
  const n=me.xp%100
- return `<h1>Rewards</h1>${scene(me)}<div class=split>
+ return `<h1>Rewards</h1>${scene(me)}${leaders()}<div class=split>
  <section class=panel><div class=row><b>Level ${me.level}</b><em>${me.xp} XP</em></div><progress class=meter value=${n} max=100></progress><small>${100-n} XP until level ${me.level+1}</small>
  <p>${me.days} session days · ${me.stars} endorsements</p>${badges(me)||''}
  <p class=minor>Earn 40 XP for a daily session check-in with another player and 20 XP for each endorsement you receive.</p></section>
@@ -131,3 +131,77 @@ function recordWinner(k){
 function callInvite(){
  if(confirm('Send a Jitsi Meet link in this chat? Anyone with the link can join. Calls open on Jitsi, which may ask the host to sign in.'))sync('msg',chat,'https://meet.jit.si/SquadSwipe-'+crypto.randomUUID())
 }
+function identityLine(p){
+ return '<div class=wrap>'+[p.goal,p.comms,p.cross,Number.isInteger(p.zone)?'UTC '+(p.zone>=0?'+':'')+p.zone/60:null].filter(Boolean).map(x=>'<small>'+E(x)+'</small>').join('')+'</div>'+(p.headline?'<p>'+E(p.headline)+'</p>':'')+(p.achievement?'<p>🏆 '+E(p.achievement)+'</p>':'')
+}
+function historyBox(){
+ modal('Swipe history',[...state.passed,...state.likes].reverse().filter(id=>people[id]).map(id=>`<div class=sheet>${E(people[id].name)} · ${people[id].recent?'Cooling off for a week':state.passed.includes(id)?B('Second chance',`sync('revisit','${id}');closeBox()`):B('View',`more('${id}')`)}</div>`).join('')||'No swipes yet.')
+}
+let sharedOnce=false
+function openShared(){
+ if(sharedOnce)return
+ sharedOnce=true
+ const id=new URLSearchParams(location.search).get('player')
+ if(id&&Object.hasOwn(people,id))setTimeout(()=>more(id),0)
+}
+function shareCard(){
+ const url=location.origin+'/?player='+me.id
+ modal('My gamer card',extras(me)+(mode&&!me.hidden?`<p>Visible to signed-in players who can see your profile.</p><input readonly onclick="this.select()" value="${E(url)}">`+B('Copy link',`navigator.clipboard.writeText(D.querySelector('input').value).then(()=>toast('Copied'))`):'<p>Sharing requires a visible live profile.</p>'))
+}
+function pulse(list){
+ return '<h1>Activity</h1><div class=wrap>'+B('New post','composePulse()','primary')+B('Create a clan','go(2);createRoom()')+B('Friends online','hub(\'Friends\')')+'</div><p>Latest 100 posts · eight recent posts per player</p>'+state.posts.map(p=>{
+ const author=p.owner===me.id?me:people[p.owner]
+ const react=(label,value)=>B(label,`sync('react','${p.id}','${value}')`,p.mine===value?'primary':'')
+ return `<section class=panel><div class=row><b>${E(author.name)}</b><small>${E(p.kind)} · ${new Date(p.at).toLocaleString()}</small></div><p>${E(p.text)}</p>${p.image?`<img class=pulseMedia src="${p.image}" alt="Player upload">`:''}${p.clip?`<a target=_blank rel=noreferrer href="${E(p.clip)}">Watch clip ↗</a>`:''}<div class=wrap>${p.kind==='Poll'?react('Yes '+p.yes,'yes')+react('No '+p.no,'no'):react('🔥 '+p.cheers,'cheer')}${p.owner===me.id?act('Delete post','removePost',p.id):B('View player',`more('${p.owner}')`)+B('Report',`block('${p.owner}',true)`)}</div></section>`
+ }).join('')+(state.posts.length?'':'<section class=sheet>Start a poll, share your setup or find a group for the next two hours.</section>')
+}
+function composePulse(){
+ modal('Share with players',`<form>${select('Post type','kind',postKinds)}<textarea name=text required maxlength=350 placeholder="What are you playing?"></textarea><label>Screenshot or setup photo<input name=image type=file accept="image/jpeg,image/png,image/webp"></label><label>YouTube or Twitch Clips link<input type=url name=clip></label><small>Visible to players who can see your profile. Remove personal information first.</small><button class=primary>Publish</button></form>`)
+ submit(async f=>{
+ const file=f.get('image');let image=''
+ if(file.size){
+ try{
+ if(file.size>8000000||!/^image\/(jpeg|png|webp)$/.test(file.type))throw Error()
+ const im=await createImageBitmap(file),c=document.createElement('canvas'),ratio=Math.min(1,720/Math.max(im.width,im.height))
+ c.width=im.width*ratio;c.height=im.height*ratio;c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close()
+ for(let q=.8;q>.05;q-=.1){image=c.toDataURL('image/jpeg',q);if(image.length<40000)break}
+ if(image.length>=40000)throw Error()
+ }catch{alert('Choose a smaller photo.');return false}
+ }
+ return sync('post',null,{text:f.get('text'),kind:f.get('kind'),clip:f.get('clip'),image})
+ })
+}
+function partyTools(k,r){
+ const joined=r.members.includes(me.id),host=r.members[0]===me.id
+ const team=r.members.map(id=>id===me.id?me:people[id]).filter(Boolean)
+ const action=(t,a)=>act(t,a,k)
+ const tags=[r.private?'Invitation only':'',r.clan?r.logo+' Clan':'',r.beacon>Date.now()?'⚡ Filling now':''].filter(Boolean).join(' · ')
+ if(!joined)return '<p>'+tags+'</p>'
+ const pairs=team.flatMap((a,i)=>team.slice(i+1).map(b=>compatibility(a,b)))
+ const mean=items=>Math.round(items.reduce((a,b)=>a+b,0)/items.length)
+ const chemistry=pairs.length?`<h3>${mean(pairs.map(o=>Object.values(o).reduce((a,b)=>a+b,0)))}% squad chemistry</h3>${Object.entries(compatibility(me,me)).map(([key,max])=>`<div class=row>${key}<meter value="${mean(pairs.map(o=>o[key]))}" max="${max||7}"></meter></div>`).join('')}`:'Invite a second player to see squad chemistry.'
+ const invite=host&&r.private?Object.values(people).filter(p=>p.matched&&!r.members.includes(p.id)&&!r.invited?.includes(p.id)).map(p=>B('Invite '+E(p.name),`sync('inviteMember','${k}','${p.id}')`)).join(''):''
+ return `<b>${tags}</b><details class=sheet><summary>Squad chemistry · ${team.filter(p=>r.ready?.[p.id]>Date.now()).length}/${team.length} ready</summary>${chemistry}${team.map((p,i)=>`<p>${E(p.name)} · ${!i?'Host':r.roles?.[p.id]?'Officer':'Member'} ${r.ready?.[p.id]>Date.now()?'✓':''} ${E(r.picks?.[p.id]||'')} ${host&&i&&r.clan?B('Toggle officer',`sync('officer','${k}','${p.id}')`):''}</p>`).join('')}<div class=wrap>${action('Ready · 10 min','ready')}${me.games.map((g,i)=>B('Vote '+E(g),`sync('pickGame','${k}',me.games[${i}])`)).join('')}${invite}${host&&r.live&&!r.private?action('Beacon · 15 min','beacon'):''}${host&&r.size<=8?action('Rematch','again')+action('Next week','weekly')+action('Save private squad','keep'):''}</div></details>`
+}
+function party(list){
+ const open=Object.entries(state.rooms).filter(([,r])=>r.live&&r.members.length<r.size&&!r.champion).sort((a,b)=>(b[1].beacon||0)-(a[1].beacon||0))
+ const online=list.filter(p=>p.online)
+ const picks=[...new Set(list.filter(p=>p.friend).flatMap(p=>p.games))].filter(g=>!me.games.includes(g))
+ return '<h1>Party Finder</h1><div class=wrap>'+B('Host party','go(1);createRoom()','primary')+B('Squad Roulette','roulette()')+B('Instant squad','quick()')+'</div><section class=sheet><h2>Online by region</h2>'+regions.map(g=>E(g)+' · '+online.filter(p=>p.region===g).length).join(' / ')+'</section>'+open.map(([k,r])=>`<section class=panel>${game(r.game)}<h2>${E(r.title)}</h2>${timing(r)} · ${r.size-r.members.length} open ${partyTools(k,r)}${r.members.includes(me.id)?B('Chat',`openChat('${k}')`):act('Join','join',k,'primary')}</section>`).join('')+(picks.length?'<h2>Games your friends play</h2><div class=wrap>'+picks.map(cover).join('')+'</div>':'')
+}
+function roulette(){
+ const pool=Object.values(people).filter(p=>p.online&&!p.recent&&p.games.some(g=>me.games.includes(g))&&score(p)>=45)
+ if(pool.length)more(pool[Math.floor(Math.random()*pool.length)].id);else toast('No compatible players online yet.')
+}
+function leaders(){
+ const all=[me,...Object.values(people)].sort((a,b)=>b.season-a.season||b.stars-a.stars)
+ const total=all.reduce((n,p)=>n+p.weekly,0)
+ return `<section class=sheet><h2>Season standings</h2><p>${me.streak} day play streak · 90-day season · visible players</p>${all.slice(0,8).map((p,i)=>`<div class=row><b>${i+1} · ${E(p.name)}</b><span>${p.season} days · ${p.stars} ★</span></div>`).join('')}<p>Community goal · ${total}/25 session days this week</p><progress max=25 value=${total}></progress></section>`
+}
+function commandCenter(){
+ const {settings:s,roster,revision,rooms}=state.admin,now=Date.now()
+ const gamesTotal=games.map(g=>[g,roster.filter(p=>p.games.includes(g)).length]).sort((a,b)=>b[1]-a[1])
+ return `<section class=sheet><h2>Command center</h2><p>${roster.filter(p=>now-p.seen<65000).length} online · ${rooms} groups · ${roster.reduce((n,p)=>n+p.matches,0)/2} matches</p><p>Database revision ${revision} · ${liveFeed?'Live updates':'Polling'}</p>${[1,7,30].map(n=>`<div class=row>Active in ${n}d <meter max=${roster.length} value=${roster.filter(p=>now-p.seen<n*86400000).length}></meter> ${roster.filter(p=>now-p.seen<n*86400000).length}</div>`).join('')}<h3>Top games</h3>${gamesTotal.slice(0,5).map(([g,n])=>E(g)+' · '+n).join('<br>')}<label>Announcement<input id=news maxlength=200 value="${E(s.news||'')}"></label>${select('Featured game','featured',['',...games],s.featured)}<label><input id=pause type=checkbox ${s.pause?'checked':''}> Maintenance mode</label><label><input id=feedOff type=checkbox ${s.feedOff?'checked':''}> Pause posts</label>${B('Publish settings','saveControls()','primary')}<label>Player<select id=awardTo>${roster.map(p=>`<option value="${p.j}">${E(p.name)}</option>`).join('')}</select></label><label>Custom badge · blank removes<input maxlength=35 id=award></label>${B('Set badge','giveAward()')}</section>`
+}
+async function saveControls(){if(await sync('command','settings',{news:$('#news').value,featured:D.querySelector('[name=featured]').value,pause:$('#pause').checked,feedOff:$('#feedOff').checked}))moderation()}
+async function giveAward(){if(await sync('command',$('#awardTo').value,$('#award').value))moderation()}

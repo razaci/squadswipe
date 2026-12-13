@@ -14,7 +14,7 @@ export async function onRequestPost({request,env}){
  const raw=await request.text()
  if(raw.length>90000)return fail('Request too large.')
  const body=JSON.parse(raw),{a,data,j,login,password}=body
- if(j!==undefined&&(typeof j!=='string'||!/^([ur])[a-f0-9]+$/.test(j)))return fail('Invalid player or room.')
+ if(j!=null&&!(a==='command'&&j==='settings')&&(typeof j!=='string'||!/^([urp])[a-f0-9]+$/.test(j)))return fail('Invalid player or room.')
  let token=request.headers.get('Cookie')?.match(/(?:^|; )__Host-squad=([^;]+)/)?.[1]
  if(a==='logout'){cookie();if(token)await auth('logout?scope=local',{},token).catch(()=>{});return reply(null)}
  if(a==='login'||a==='register'){
@@ -48,6 +48,9 @@ export async function onRequestPost({request,env}){
  if(!row?.payload)return fail('Database setup incomplete.')
  const db=row.payload,u=db.users[id],touch=u&&Date.now()-u.seen>20000
  if(u?.until>Date.now()&&a!=='deleteAccount'){cookie();return fail('Account restricted.')}
+ const config=Object.values(db.users).find(x=>x.control)?.control||{}
+ if(!admin&&config.pause&&a&&!['login','deleteAccount','report','block','leave','read','removePost'].includes(a))return fail('Maintenance in progress. Changes paused.')
+ if(config.feedOff&&['post','react'].includes(a))return fail('Posting is paused.')
  const before=structuredClone(db)
  if(u&&u.founding===undefined)u.founding=true
  if(a==='deleteAccount'){
@@ -55,6 +58,12 @@ export async function onRequestPost({request,env}){
  }else if(!u){
  if(!['register','profile'].includes(a))return reply({onboard:true})
  db.users[id]=account(valid(data));db.users[id].founding=Object.keys(db.users).length<=100
+ }else if(a==='command'){
+ if(!admin)return fail('Moderator access required.')
+ if(j==='settings'){
+ u.control={news:String(data.news||'').slice(0,200),featured:String(data.featured||'').slice(0,40),feedOff:!!data.feedOff,pause:!!data.pause}
+ }else if(Object.hasOwn(db.users,j))db.users[j].award=String(data||'').slice(0,35)
+ else return fail('Unknown player.')
  }else if(a==='moderate'){
  if(!admin)return fail('Moderator access required.')
  moderate(db,id,j,data)
@@ -75,10 +84,13 @@ export async function onRequestPost({request,env}){
  return deleted.ok?reply(null):fail('Profile removed. Sign-in removal failed. Contact the operator.')
  }
  const result=view(db,id)
- if(admin)result.admin={reports:db.reports.filter(r=>!r.closed),roster:Object.entries(db.users).map(([j,v])=>({j,name:v.p.name,until:v.until||0}))}
+ const settings=u?.control||config
+ result.news=[settings.pause?'Maintenance · read only':'',settings.feedOff?'Posting paused':'',settings.featured?'Featured game · '+settings.featured:'',settings.news].filter(Boolean).join(' · ')
+ if(admin)result.admin={settings,revision:row.rev,rooms:Object.values(db.rooms).filter(r=>r.end>Date.now()).length,reports:db.reports.filter(r=>!r.closed),roster:Object.entries(db.users).map(([j,v])=>({j,name:v.p.name,until:v.until||0,seen:v.seen,games:v.p.games,days:v.days||[],matches:v.likes.filter(x=>db.users[x]?.likes.includes(j)).length}))}
  result.realtime={url,pub}
  return reply(result)
  }
  return fail('Busy, try again.')
  }catch(e){return fail(/^(Check |Invalid image|Select up|Choose a future|Player or lobby|Already |Join |No open|This |Please |Only |Cannot )/.test(e.message)?e.message:'Request failed. Try again.')}
 }
+
