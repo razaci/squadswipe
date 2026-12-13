@@ -63,3 +63,13 @@ test('only mutual matches can become friends',()=>{
  assert(!view(db,'u1').people.u2.friend)
 })
 
+test('check-in requires another player and prevents repeat XP',()=>{
+ const db=testDB(),data={game:'Raft',size:2,hours:2}
+ update(db,'u1',{a:'instant',data})
+ const check=()=>update(db,'u1',{a:'checkin',j:'r1'})
+ assert.throws(check)
+ update(db,'u2',{a:'instant',data})
+ check();assert.throws(check)
+ assert.equal(view(db,'u1').me.xp,40)
+ assert.throws(()=>update(db,'u1',{a:'frame',data:3}))
+})

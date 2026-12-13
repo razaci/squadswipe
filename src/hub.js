@@ -37,13 +37,13 @@ async function decide(j,a){if(confirm(a+' · '+state.admin.roster.find(v=>v.j===
 let banner=''
 function cover(g){const src=artwork[games.indexOf(g)];return `<div class=cover>${src?`<img loading=lazy referrerpolicy=no-referrer src="${src}" onerror="this.remove()" alt="">`:''}<strong>${E(g)}</strong></div>`}
 function presence(p){return !p.online?'Offline':(p.status||'Online')+(p.playing?' · '+p.playing:'')}
-function scene(p){return `<div class="scene t${Math.max(0,themes.indexOf(p.theme))} frame${Number(p.frame)||0}" style="${p.banner?'--banner:url('+p.banner+')':''}"><div class=flexline>${avatar(p)}<div><h2>${E(p.name)}</h2>${E(p.vibe||'Laid-back')} · ${E(p.platform)}</div></div></div>`}
+function scene(p){return `<div class="scene t${Math.max(0,themes.indexOf(p.theme))} frame${Number(p.frame)||0}" style="${p.banner?'--banner:url('+p.banner+')':''}"><div class=flexline>${avatar(p)}<div><h2>${E(p.name)}</h2>${E(p.vibe||'Laid-back')} · ${E(p.platform)} ${p.level?' · Lv '+p.level:''}</div></div></div>`}
 function extras(p){
  const handles=Object.entries(p.handles||{}).map(([k,v])=>{
  const urls={Steam:'https://steamcommunity.com/id/',Twitch:'https://www.twitch.tv/',Xbox:'https://www.xbox.com/play/user/'}
  return urls[k]?`<a class=linkout target=_blank rel="noreferrer" href="${urls[k]+encodeURIComponent(v)}">${k} · ${E(v)}</a>`:E(k+' · '+v)
  })
- return scene(p)+`<div class=wrap>${p.games.map(cover).join('')}</div><p>${E(p.times.join(' · '))} · ${E(p.region)}</p><div class=wrap>${handles.join(' ')}</div>`
+ return scene(p)+badges(p)+`<div class=wrap>${p.games.map(cover).join('')}</div><p>${E(p.times.join(' · '))} · ${E(p.region)}</p><div class=wrap>${handles.join(' ')}</div>`
 }
 function customize(p){
  return `<details class=sheet><summary>Customize profile & gaming links</summary><div id=scenePreview>${scene(p)}</div>${select('Profile background','theme',themes,p.theme)}<label>Custom banner<input type=file accept="image/jpeg,image/png,image/webp" onchange="uploadBanner(this)"></label>${B('Use theme instead',"banner='';document.getElementById('scenePreview').innerHTML=''","mini")}${select('Personality','vibe',vibes,p.vibe)}${select('Status','status',moods,p.status)}${select('Playing now','playing',['',...games],p.playing)}<small>Pick a favorite game or leave blank. Your gaming handles are public to players who see your profile. Links are self-reported.</small>${['Steam','Xbox','Discord','Twitch'].map(k=>`<label>${k==='Steam'?'Steam custom profile name':k}<input name="${k}" maxlength=32 pattern="[a-zA-Z0-9_ .#\\-]{2,32}" value="${E(p.handles?.[k]||'')}"></label>`).join('')}</details>`
@@ -65,7 +65,7 @@ function personalize(f){
 
 let section='',radarGame='',tonight=false
 function sectionBar(){
- const options=[['Radar','Squad Radar','Target'],['Friends','Friends','Users'],]
+ const options=[['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy']]
  return '<div class=clubBar>'+options.map(([k,t,i])=>B(t,`hub('${k}')`,section===k?'active':'',i)).join('')+'</div>'
 }
 function hub(k){closeBox();section=section===k?'':k;draw()}
@@ -99,4 +99,15 @@ function quick(){
  if(ok){go(1);toast('Your instant squad is in Play Now')}
  return ok
  })
+}
+
+function badges(p){return `<div class=wrap>${(p.badges||[]).map(b=>'<span class=badge>'+I('Trophy')+' '+E(b)+'</span>').join('')}</div>`}
+function locker(){
+ const n=me.xp%100
+ return `<h1>Rewards</h1>${scene(me)}<div class=split>
+ <section class=panel><div class=row><b>Level ${me.level}</b><em>${me.xp} XP</em></div><progress class=meter value=${n} max=100></progress><small>${100-n} XP until level ${me.level+1}</small>
+ <p>${me.days} session days · ${me.stars} endorsements</p>${badges(me)||''}
+ <p class=minor>Earn 40 XP for a daily session check-in with another player and 20 XP for each endorsement you receive.</p></section>
+ <section class=panel><div class=label>Weekly challenge</div><h2>Three days together</h2><p>Check in on three different days this week for 50 extra XP.</p><progress class=meter value=${Math.min(me.weekly,3)} max=3></progress><small>${me.weekly>=3?'Completed':me.weekly+' of 3 days'} · Resets Monday UTC</small><p>${me.today?'Checked in today':'Open an active Play Now lobby to check in.'}</p>${B('Play Now','go(1)','primary')}</section></div>
+ <div class=label>Profile frames</div><div class=split>${frameNames.map((name,i)=>`<section class="panel frame${i}"><div class=flexline>${avatar(me)}<b>${name}</b></div><p>${me.level<=i?'Unlock at level '+(i+1):i===me.frame?'Equipped':B('Equip',`sync('frame',undefined,${i})`)}</p></section>`).join('')}</div>`
 }

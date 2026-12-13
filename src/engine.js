@@ -5,13 +5,13 @@ function mutual(db,id,j){return db.users[id].likes.includes(j)&&db.users[j].like
 function view(db,id){
  const u=db.users[id],people={},logs={},rooms={}
  for(const [j,v] of Object.entries(db.users))if(j!==id&&visible(db,id,j)&&(!v.p.hidden||mutual(db,id,j)||Object.values(db.rooms).some(r=>r.end>Date.now()&&r.members.includes(j)&&r.members.includes(id)))){
- const asked=!!v.friends?.includes(id),sent=!!u.friends?.includes(j);people[j]={asked,sent,friend:asked&&sent,...v.p,id:j,online:!v.p.invisible&&Date.now()-v.seen<65000||!!v.bot,matched:mutual(db,id,j),request:v.likes.includes(id)&&!u.likes.includes(j)&&!u.passed.includes(j),invite:v.invites.includes(id)&&!u.passed.includes(j),stars:Object.values(db.users).filter(x=>x.votes.includes(j)).length}
+ const asked=!!v.friends?.includes(id),sent=!!u.friends?.includes(j);people[j]={asked,sent,friend:asked&&sent,...v.p,...progress(db,j),id:j,online:!v.p.invisible&&Date.now()-v.seen<65000||!!v.bot,matched:mutual(db,id,j),request:v.likes.includes(id)&&!u.likes.includes(j)&&!u.passed.includes(j),invite:v.invites.includes(id)&&!u.passed.includes(j),stars:Object.values(db.users).filter(x=>x.votes.includes(j)).length}
  if(people[j].matched)logs[j]=db.logs[pair(id,j)]||[]
  }
  for(const [k,r] of Object.entries(db.rooms))if(r.members.every(j=>visible(db,id,j))&&r.end>Date.now()){
  if(!r.members.includes(id)&&r.members.some(j=>!people[j]))continue;rooms[k]=r;if(r.members.includes(id))logs[k]=db.logs[k]||[]
  }
- return {read:u.read||{},me:{...u.p,id},people,logs,rooms,likes:u.likes,passed:u.passed,saved:u.saved,votes:u.votes}
+ return {read:u.read||{},me:{...u.p,...progress(db,id),id},people,logs,rooms,likes:u.likes,passed:u.passed,saved:u.saved,votes:u.votes}
 }
 function valid(p){
  if(!p||!/^[-a-zA-Z0-9_]{2,20}$/.test(p.name)||typeof p.bio!='string'||p.bio.length>180||![0,1,2,3].includes(p.pic)||!['games','styles','times'].every(k=>Array.isArray(p[k])&&p[k].length&&p[k].every(t=>typeof t=='string'&&t.length<40&&t.length))||!['platform','region','skill','mic'].every(k=>typeof p[k]=='string'&&p[k].length<40))throw Error('Check your profile fields.')
@@ -28,6 +28,8 @@ function update(db,id,{a,j,data}){
  if(Array.isArray(log)&&Number.isInteger(data)&&data>=0&&data<=log.length)(u.read??={})[j]=data
  return
  }
+ if(a==='frame'&&Number.isInteger(data)&&frameNames[data]&&progress(db,id).level>data){u.frame=data;return}
+ if(a==='checkin')return checkin(db,id,j)
  if(a==='instant')return instant(db,id,data)
  if(a==='profile'){u.p=valid(data);return}
  if(a==='undo'){u.passed.pop();return}
@@ -90,6 +92,22 @@ function instant(db,id,data){
  if(found){found[1].members.push(id);return}
  if(Object.values(db.rooms).filter(r=>r.instant&&r.end>now&&r.members.includes(id)).length>=3)throw Error('Please leave an existing instant group first.')
  db.rooms['r'+(++db.seq)]={instant:true,live:true,title:'Instant squad · '+p.region+' · '+p.platform,game:data.game,start,end:start+data.hours*3600000,size:data.size,members:[id]}
+}
+
+const frameNames=['Classic','Lime circuit','Ice halo','Gold crest']
+function progress(db,id){
+ const u=db.users[id],stars=Object.values(db.users).filter(x=>x.votes.includes(id)).length
+ const days=u.days||[],week=Math.floor((Date.now()/86400000+3)/7),weekly=days.filter(d=>Math.floor((d+3)/7)===week).length
+ const xp=days.length*40+stars*20+(u.bonus||0)
+ const badges=[u.founding&&'Founding member',stars>0&&'Good teammate',stars>=5&&'Squad favorite',days.length>0&&'First run',days.length>=7&&'Regular',u.bonus&&'Weekly champion'].filter(Boolean)
+ return {xp,level:1+Math.floor(xp/100),stars,badges,weekly,days:days.length,today:days.includes(Math.floor(Date.now()/86400000)),frame:u.frame||0}
+}
+function checkin(db,id,j){
+ const r=db.rooms[j],u=db.users[id],day=Math.floor(Date.now()/86400000)
+ if(!r?.live||!r.members.includes(id)||r.start>Date.now()||r.end<=Date.now()||!r.members.every(k=>visible(db,id,k))||r.members.length<2)throw Error('Join an active session with another player first.')
+ if((u.days??=[]).includes(day))throw Error('Already checked in today.')
+ u.days.push(day)
+ if(progress(db,id).weekly===3)u.bonus=(u.bonus||0)+50
 }
 
 export {account,valid,update,view}
