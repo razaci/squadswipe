@@ -20,7 +20,7 @@ async function sync(a,j,data,extra={}){
  else{update(db,'self',{a,j,data});if(a==='exchange'&&db.users[j]?.bot&&db.users.self.signal?.pick===j)update(db,j,{a,j:'self'});localStorage.squadV1=JSON.stringify(db);next=view(db,'self')}
  if(next?.error){if(!me&&!D.open)loginPage();throw Error(next.error)}
  if(next?.onboard){closeBox();me=state=null;profile(false);return true}
- if(!next){sharedOnce=false;models.clear();launchpadGame='';launchpadText='';launchpadOnline=false;section='';disconnectFeed();filter={};tab=0;state=me=null;closeBox();loginPage();return true}
+ if(!next){sharedOnce=false;launchpadGame='';launchpadText='';launchpadOnline=false;section='';disconnectFeed();filter={};tab=0;state=me=null;closeBox();loginPage();return true}
  let change=JSON.stringify(next)!==JSON.stringify(state)
  if(!a&&state&&change&&Object.keys(next.logs).some(k=>!state.logs[k]||next.logs[k].length>state.logs[k].length))notifyPlayer()
  if(!a&&me&&people){const friend=Object.values(next.people).find(p=>p.friend&&p.online&&people[p.id]&&!people[p.id].online);if(friend)toast(E(friend.name)+' is online')}
@@ -36,7 +36,6 @@ const overlap=(p,k)=>p[k].filter(x=>me[k].includes(x)).length/Math.min(me[k].len
 function score(p){return rating(me,p)}
 const act=(t,a,id,c='',i='')=>B(t,`sync('${a}','${id}')`,c,i)
 function draw(){
- if(section!=='Studio'&&stageApi){stageApi.dispose();stageApi=null}
  $('header').innerHTML=`<div class=brand><i>${I('Gamepad2')}</i>Squad<em>Swipe</em></div><nav>${tabs.map((t,i)=>B(t,'go('+i+')',!section&&tab===i?'on':'',['Compass','Zap','Users','MessageCircle','Bookmark'][i])).join('')}</nav><div class="wrap frame${me.frame||0}">${me?B(avatar(me)+'<span class=profileName>'+E(me.name)+'</span>'+I('ChevronDown'),'profile()','bare')+bell():''}</div>`
  const list=Object.values(people).sort((a,b)=>Number(b.invite)-Number(a.invite)||score(b)-score(a))
  if(section){
