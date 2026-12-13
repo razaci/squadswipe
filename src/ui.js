@@ -17,10 +17,10 @@ async function sync(a,j,data,extra={}){
  else{update(db,'self',{a,j,data});localStorage.squadV1=JSON.stringify(db);next=view(db,'self')}
  if(next?.error){if(!me&&!D.open)loginPage();throw Error(next.error)}
  if(next?.onboard){closeBox();me=state=null;profile(false);return true}
- if(!next){filter={};tab=0;state=me=null;closeBox();loginPage();return true}
+ if(!next){disconnectFeed();filter={};tab=0;state=me=null;closeBox();loginPage();return true}
  let change=JSON.stringify(next)!==JSON.stringify(state)
  if(!a&&state&&change&&Object.keys(next.logs).some(k=>!state.logs[k]||next.logs[k].length>state.logs[k].length))notifyPlayer()
- state=next;me=next.me;people=next.people
+ state=next;me=next.me;people=next.people;connectFeed()
  if(change||a||tab===1)draw()
  if(change&&D.open&&$('#inbox'))inbox()
  if(chat&&D.open&&change){if(next.logs[chat])showLog();else closeBox()}
@@ -111,9 +111,9 @@ function createRoom(){
 const credentials='<label>Email<input type=email name=login required autocomplete=username></label><label>Password<input name=password type=password minlength=8 required></label>'
 function profile(register=false){
  let p=me||seed;photo=p.photo||''
- modal(register?'Create account':'Gaming profile',`<form>${register?credentials:''}<label>Display name<input name=name required pattern="[A-Za-z0-9_\\-]{2,20}" value="${register?'':E(p.name)}"></label><label>Custom picture</label><small>Your picture and gaming profile are visible to other players.</small><div class=upload><span id=preview>${avatar(p)}</span><input type=file accept="image/jpeg,image/png,image/webp" onchange="upload(this)"></div><small>Choose a preset below to replace your picture.</small><div class=wrap>${[0,1,2,3].map(pic=>`<label><input type=radio onchange='preset(this)' onclick='preset(this)' name=pic value=${pic} ${pic===p.pic?'checked':''}> ${avatar({pic})}</label>`).join('')}</div><label>About you<textarea name=bio maxlength=180>${E(p.bio)}</textarea></label>${groups.map(([t,k,v],i)=>i>2?select(t,k,v,p[k]):`<div class=label>${t} · pick at least one</div>${i===0?'<input type=search placeholder="Find a game · up to 8" oninput="searchGames(this)"><div class="library wrap">':'<div class=wrap>'}${v.map(x=>`<label class=tag><input type=checkbox name=${k} value="${x}" ${p[k].includes(x)?'checked':''}>${x}</label>`).join('')}</div>`).join('')}<label><input type=checkbox required ${register||!me?'':'checked'}> I’m 18 or older</label><button class=primary>${register?'Create account':'Save profile'}</button></form>`+(!register?'<div class="wrap settings">'+B('Preferences','preferences()')+'</div>':'')+(mode&&me&&!register?B('Sign out',"sync('logout')"):''))
+ modal(register?'Create account':'Gaming profile',`<form>${register?credentials:''}<label>Display name<input name=name required pattern="[A-Za-z0-9_\\-]{2,20}" value="${register?'':E(p.name)}"></label><label>Custom picture</label><small>Your picture and gaming profile are visible to other players.</small><div class=upload><span id=preview>${avatar(p)}</span><input type=file accept="image/jpeg,image/png,image/webp" onchange="upload(this)"></div><small>Choose a preset below to replace your picture.</small><div class=wrap>${[0,1,2,3].map(pic=>`<label><input type=radio onchange='preset(this)' onclick='preset(this)' name=pic value=${pic} ${pic===p.pic?'checked':''}> ${avatar({pic})}</label>`).join('')}</div><label>About you<textarea name=bio maxlength=180>${E(p.bio)}</textarea></label>${groups.map(([t,k,v],i)=>i>2?select(t,k,v,p[k]):`<div class=label>${t} · pick at least one</div>${i===0?'<input type=search placeholder="Find a game · up to 8" oninput="searchGames(this)"><div class="library wrap">':'<div class=wrap>'}${v.map(x=>`<label class=tag><input type=checkbox name=${k} value="${x}" ${p[k].includes(x)?'checked':''}>${x}</label>`).join('')}</div>`).join('')}<label><input type=checkbox name=hidden ${p.hidden?'checked':''}> Hide from discovery</label><small>Matches and players in shared groups can still see you.</small><label><input type=checkbox name=invisible ${p.invisible?'checked':''}> Hide online status</label><label><input type=checkbox required ${register||!me?'':'checked'}> I’m 18 or older</label><button class=primary>${register?'Create account':'Save profile'}</button></form>`+(!register?'<div class="wrap settings">'+B('Preferences','preferences()')+B('Privacy & account','accountSettings()')+(state?.admin?B('Moderate','moderation()'):'')+'</div>':'')+(mode&&me&&!register?B('Sign out',"sync('logout')"):''))
  submit(f=>{
- let data={photo,name:f.get('name'),bio:f.get('bio'),pic:+f.get('pic')}
+ let data={hidden:f.has('hidden'),invisible:f.has('invisible'),photo,name:f.get('name'),bio:f.get('bio'),pic:+f.get('pic')}
  groups.forEach(([,k],i)=>data[k]=i<3?f.getAll(k):f.get(k))
  return sync(register?'register':'profile',undefined,data,register?Object.fromEntries(['login','password'].map(k=>[k,f.get(k)])):{})
  })
@@ -128,11 +128,10 @@ function loginPage(){
  <p>Swipe right to team up. When you both say yes, chat opens. Start a lobby tonight or plan your next session.</p>
  <div class="wrap">${B('Create account','profile(true)','primary','Gamepad2')}<a href="/?demo">Try the demo ↗</a></div></section>
  <section class="panel"><h2>Sign in</h2><form>${credentials}<button class=primary>Sign in</button></form>
- <small>Email addresses are unverified and password resets are unavailable.</small><p id=error></p></section></div></div>`
+ <small>Email addresses are unverified and password resets are unavailable.</small>${B('Privacy & community rules','rules()','bare')}<p id=error></p></section></div></div>`
  M.querySelector('form').onsubmit=e=>{e.preventDefault();tab=0;sync('login',undefined,null,Object.fromEntries(new FormData(e.target)))}
 }
 function demoMenu(){modal('Demo mode','<p>Players and replies are simulated. Changes stay in this browser. Open the main site to sign in.</p>'+B('Edit demo profile','profile()')+B('Reset all demo data',"if(confirm('Erase demo changes?')){localStorage.removeItem('squadV1');location.reload()}"))}
-sync();if(!mode)setInterval(()=>{if(tab===1)sync()},30000);if(mode)setInterval(()=>{if(me&&!busy&&!document.hidden)sync()},8000)
 
 
 

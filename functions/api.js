@@ -1,3 +1,4 @@
+import {delta,purge,moderate} from './records.js'
 import {account,valid,update,view} from '../src/engine.js'
 const json={'Content-Type':'application/json'}
 export async function onRequestPost({request,env}){
@@ -31,26 +32,52 @@ export async function onRequestPost({request,env}){
  const user=await who.json()
  if(!/^[a-f0-9-]{36}$/.test(user.id))return fail('Sign-in failed.')
  const id='u'+user.id.replaceAll('-','')
- const endpoint=url+'/rest/v1/squad_beta?id=eq.1'
- for(let attempt=0;attempt<4;attempt++){
- const response=await fetch(endpoint,{headers:{apikey:key,'Cache-Control':'no-cache'}})
- if(!response.ok)return fail('Database unavailable.')
- const [row]=await response.json()
- if(!row)return fail('Database setup incomplete.')
- const db=row.payload,u=db.users[id],touch=u&&Date.now()-u.seen>15000
- if(!u){
- if(!['register','profile'].includes(a))return reply({onboard:true})
- db.users[id]=account(valid(data))
- }else if(!['login','register'].includes(a))update(db,id,body)
- if(!u||touch||(a&&a!=='login')){
- const payload=JSON.stringify({rev:row.rev+1,payload:db})
- if(new TextEncoder().encode(payload).length>1800000)return fail('Storage is full. Please try again later.')
- const saved=await fetch(endpoint+'&rev=eq.'+row.rev+'&select=rev',{method:'PATCH',headers:{...json,apikey:key,Prefer:'return=representation'},body:payload})
- if(!saved.ok)return fail('Unable to save.')
- if(!(await saved.json()).length)continue
+ const rpc=async(name,input)=>{
+ const res=await fetch(url+'/rest/v1/rpc/squad_'+name,{headers:{...json,apikey:key},method:'POST',body:JSON.stringify(input)})
+ if(!res.ok)throw Error('DB')
+ return res.json()
  }
- return reply(view(db,id))
+ const admin=user.app_metadata?.squad_admin===true
+ if(a==='deleteAccount'){
+ if(!password||typeof password!=='string')return fail('Enter your password.')
+ const check=await auth('token?grant_type=password',{email:user.email,password})
+ if(!check.ok||(await check.json()).user?.id!==user.id)return fail('Incorrect password.')
+ }
+ for(let attempt=0;attempt<4;attempt++){
+ const row=await rpc('read',{player:a==='deleteAccount'?'*':id})
+ if(!row?.payload)return fail('Database setup incomplete.')
+ const db=row.payload,u=db.users[id],touch=u&&Date.now()-u.seen>20000
+ if(u?.until>Date.now()&&a!=='deleteAccount'){cookie();return fail('Account restricted.')}
+ const before=structuredClone(db)
+ if(a==='deleteAccount'){
+ purge(db,id)
+ }else if(!u){
+ if(!['register','profile'].includes(a))return reply({onboard:true})
+ db.users[id]=account(valid(data));db.users[id].founding=Object.keys(db.users).length<=100
+ }else if(a==='moderate'){
+ if(!admin)return fail('Moderator access required.')
+ moderate(db,id,j,data)
+ }else if(a&&!['login','register'].includes(a)){
+ if(!['read','signal'].includes(a)){
+ const stamps=(u.activity||[]).filter(t=>Date.now()-t<60000)
+ if(stamps.length>=55)return fail('Please slow down and try again in a minute.')
+ u.activity=[...stamps,Date.now()]
+ }
+ if(a==='create'&&Object.values(db.rooms).filter(r=>r.members[0]===id&&r.end>Date.now()).length>=12)return fail('Close a lobby before creating another.')
+ update(db,id,body)
+ }else if(touch)u.seen=Date.now()
+ const changes=delta(before,db)
+ if(changes.length&&!await rpc('apply',{expected:row.rev,changes,notify_clients:!!a&&!['read','login','save','pass','undo','reset'].includes(a)}))continue
+ if(a==='deleteAccount'){
+ const deleted=await fetch(url+'/auth/v1/admin/users/'+user.id,{method:'DELETE',headers:{apikey:key}})
+ cookie()
+ return deleted.ok?reply(null):fail('Profile removed. Sign-in removal failed. Contact the operator.')
+ }
+ const result=view(db,id)
+ if(admin)result.admin={reports:db.reports.filter(r=>!r.closed),roster:Object.entries(db.users).map(([j,v])=>({j,name:v.p.name,until:v.until||0}))}
+ result.realtime={url,pub}
+ return reply(result)
  }
  return fail('Busy, try again.')
- }catch(e){return fail(/^(Check |Invalid image|Select up|Choose a future|Player or lobby)/.test(e.message)?e.message:'Request failed. Try again.')}
+ }catch(e){return fail(/^(Check |Invalid image|Select up|Choose a future|Player or lobby|Already |Join |No open|This |Please |Only |Cannot )/.test(e.message)?e.message:'Request failed. Try again.')}
 }
