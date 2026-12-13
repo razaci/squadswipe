@@ -65,8 +65,8 @@ function personalize(f){
 
 let section='',radarGame='',tonight=false
 function sectionBar(){
- const options=[['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users'],['Pulse','Activity','Sparkles'],['Party','Party Finder','Gamepad2'],['Explore','Explore','Target']]
- return (state.news?'<section class=sheet>'+E(state.news)+'</section>':'')+'<div class=clubBar><a class=badge href=/arcade target=_blank rel=noopener>⚡ Arcade ↗</a>'+options.map(([k,t,i])=>B(t,`hub('${k}')`,section===k?'active':'',i)).join('')+'</div>'
+ const options=[['Signals','Signals','Sparkles'],['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users'],['Pulse','Activity','Sparkles'],['Party','Party Finder','Gamepad2'],['Explore','Explore','Target']]
+ return (state.news?'<section class=sheet>'+E(state.news)+'</section>':'')+'<div class=clubBar>'+options.map(([k,t,i])=>B(k==='Signals'&&state.signals?.pairs.length?t+' · '+state.signals.pairs.length:t,`hub('${k}')`,section===k?'active':k==='Signals'?'primary':'',i)).join('')+'</div>'
 }
 function hub(k){closeBox();section=section===k?'':k;draw()}
 function tonightRange(start,end){
@@ -177,7 +177,7 @@ function partyTools(k,r){
  const mean=items=>Math.round(items.reduce((a,b)=>a+b,0)/items.length)
  const chemistry=pairs.length?`<h3>${mean(pairs.map(o=>Object.values(o).reduce((a,b)=>a+b,0)))}% squad chemistry</h3>${Object.entries(compatibility(me,me)).map(([key,max])=>`<div class=row>${key}<meter value="${mean(pairs.map(o=>o[key]))}" max="${max||7}"></meter></div>`).join('')}`:'Invite a second player to see squad chemistry.'
  const invite=host&&r.private?Object.values(people).filter(p=>p.matched&&!r.members.includes(p.id)&&!r.invited?.includes(p.id)).map(p=>B('Invite '+E(p.name),`sync('inviteMember','${k}','${p.id}')`)).join(''):''
- return `<b>${tags}</b><details class=sheet><summary>Squad chemistry · ${team.filter(p=>r.ready?.[p.id]>Date.now()).length}/${team.length} ready</summary>${chemistry}${team.map((p,i)=>`<p>${E(p.name)} · ${!i?'Host':r.roles?.[p.id]?'Officer':'Member'} ${r.ready?.[p.id]>Date.now()?'✓':''} ${E(r.picks?.[p.id]||'')} ${host&&i&&r.clan?B('Toggle officer',`sync('officer','${k}','${p.id}')`):''}</p>`).join('')}<div class=wrap>${action('Ready · 10 min','ready')}${me.games.map((g,i)=>B('Vote '+E(g),`sync('pickGame','${k}',me.games[${i}])`)).join('')}${invite}${host&&r.live&&!r.private?action('Beacon · 15 min','beacon'):''}${host&&r.size<=8?action('Rematch','again')+action('Next week','weekly')+action('Save private squad','keep'):''}</div></details>`
+ return `<b>${tags}</b><details class=sheet><summary>Squad chemistry · ${team.filter(p=>r.ready?.[p.id]>Date.now()).length}/${team.length} ready</summary>${chemistry}${encoreTools(k,r)}${team.map((p,i)=>`<p>${E(p.name)} · ${!i?'Host':r.roles?.[p.id]?'Officer':'Member'} ${r.ready?.[p.id]>Date.now()?'✓':''} ${E(r.picks?.[p.id]||'')} ${host&&i&&r.clan?B('Toggle officer',`sync('officer','${k}','${p.id}')`):''}</p>`).join('')}<div class=wrap>${action('Ready · 10 min','ready')}${me.games.map((g,i)=>B('Vote '+E(g),`sync('pickGame','${k}',me.games[${i}])`)).join('')}${invite}${host&&r.live&&!r.private?action('Beacon · 15 min','beacon'):''}${host&&r.size<=8?action('Rematch','again')+action('Next week','weekly')+action('Save private squad','keep'):''}</div></details>`
 }
 function party(list){
  const open=Object.entries(state.rooms).filter(([,r])=>r.live&&r.members.length<r.size&&!r.champion&&!r.rounds).sort((a,b)=>(b[1].beacon||0)-(a[1].beacon||0))
@@ -216,4 +216,23 @@ function exploreGames(list){
  const clans=Object.values(state.rooms).filter(r=>r.clan).map(r=>({r,n:r.members.reduce((sum,id)=>sum+(id===me.id?me:people[id]).weekly,0)})).sort((a,b)=>b.n-a.n)
  const ranked=games.map((g,i)=>({g,i,count:list.filter(p=>p.games.includes(g)).length})).sort((a,b)=>b.count-a.count)
  return '<h1>Explore</h1><div class=wrap>'+links.map(pair=>out(...pair)).join('')+'</div><h2>Weekly clan race</h2>'+(clans.map(({r,n},i)=>`<section class=sheet>${i+1} · ${r.logo} ${E(r.title)} · ${n} check-ins</section>`).join('')||B('Start a clan','go(2);createRoom()'))+'<h2>Game library</h2><p>Ranked by favorite games among visible players. Store and streaming links open externally.</p><div class=split>'+ranked.map(({g,i,count})=>`<div class=sheet>${cover(g)}<p>${E(g)} · ${count} players</p><div class=wrap>${B('Find players',`filter={games:games[${i}]};go(0)`)}${out('Steam','https://store.steampowered.com/search/?term='+encodeURIComponent(g))}${out('Twitch','https://www.twitch.tv/search?term='+encodeURIComponent(g))}</div></div>`).join('')+'</div>'
+}
+function signals(){
+ const {mine,pairs}=state.signals
+ const duos=Object.entries(state.rooms).filter(([,r])=>r.duo&&r.members.includes(me.id))
+ return `<section class=signalHero><small>SQUADSWIPE / SIGNALS</small><h1>What do you bring?</h1><p>Pick the role you’ll play and the one you need. We’ll show players who want the exact reverse, in the same game and mood, with at least ten minutes together.</p>${B(mine?'Change signal':'Send a signal','signalForm()','primary')} ${mine?B('Stop','sync(\'tune\',null,null)'):''}</section>
+ ${duos.map(([k,r])=>`<section class=panel>${game(r.game)}<h2>Both of you said yes</h2><p>${E(r.title)} · ${timing(r)}</p>${B('Open private chat',`openChat('${k}')`,'primary')} ${act('Leave','leave',k)}${encoreTools(k,r)}</section>`).join('')}
+ ${mine?`<section class=sheet><div class=row>${game(mine.game)}<b>Until ${new Date(mine.end).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</b></div><h2>${E(mine.offer)} ⇄ ${E(mine.need)}</h2><p>${E(mine.mode)} · ${pairs.length?'Choose one player privately. Changing your pick replaces the previous one.':'No reverse match yet. You can keep browsing while your signal runs.'}</p></section>`:''}
+ ${pairs.map(x=>`<section class=panel><div class=flexline>${avatar(people[x.id])}<h2>${E(people[x.id].name)}</h2></div><p>They bring ${E(mine.need)} and want ${E(mine.offer)} · ${x.minutes} minutes together</p>${act(x.asked?'Withdraw my pick':'I’m in if they are','exchange',x.id,'primary')} ${B('View player',`more('${x.id}')`)}</section>`).join('')}
+ <section class=sheet><h2>No awkward invites</h2><p>Your pick stays private until you both choose each other. Then a two-person room opens until the earlier signal expires. Different platforms require both players to welcome crossplay. Check game support before starting.</p><h2>One more round?</h2><p>In a group of 2–8, open Squad chemistry and tap Encore. Only a unanimous yes is revealed. Votes expire after 30 minutes or when the room ends.</p></section>`
+}
+function signalForm(){
+ const s=state.signals.mine||{}
+ modal('Send a signal',`<form>${select('Game','game',me.games,s.game)}${select('I bring','offer',signalRoles,s.offer||'Support')}${select('I need','need',signalRoles,s.need||'Navigate')}${select('Mood','mode',signalMoods,s.mode)}${select('Minutes available','minutes',[20,40,60,90,120],60)}<small>Only compatible players see this signal. Editing clears your pick. You can be matched while away from the page.</small><button class=primary>Start listening</button></form>`)
+ submit(f=>sync('tune',null,{...Object.fromEntries(f),minutes:Number(f.get('minutes'))}))
+}
+function encoreTools(k,r){
+ const vote=state.signals?.encores[k]
+ if(!vote)return ''
+ return `<div class=sheet><b>${vote.all?'Everyone wants another round!':'One more round?'}</b><p>${vote.all?'Plan it in group chat.':'Private for up to 30 minutes. Only unanimous agreement is shown.'}</p>${act(vote.own?'Withdraw Encore':'Vote Encore','encore',k)}</div>`
 }

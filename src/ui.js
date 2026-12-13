@@ -6,7 +6,9 @@ function demo(){
  let v=account({...seed,name,pic:i%4,games:[[0,1,2],[2,3,4],[3,5,6],[1,2,7],[0,8,12],[4,5,2]][i].map(n=>games[n]),styles:[styles[i%2],styles[2],styles[i%2?4:5]],times:i>1?[times[i%5]]:seed.times,region:regions[i%3],platform:platforms[i%3],mic:i===2?'No mic':'Mic on',bio:['Chill games after work. I play support, make questionable calls, and always go for the revive.','Looking for a regular trio. Good comms and a little chaos welcome.','Building bases and exploring maps. Happy to show new players around.','Here for weekend wins and late night laughs.','Let’s climb together. I usually play controller.','Survival games, cozy builds and the occasional speedrun.'][i]})
  v.bot=i!==4;v.seen=0;if(i%2===0)v.likes=['self'];db.users['u'+i]=v
  update(db,'u'+i,{a:'create',data:{game:v.p.games[0],title:['Unrated • Chill comms','Zero Build trios','Evening extraction crew','Ranked after work','Tactical Tuesdays','Weekend builders'][i],hours:i<2?2:0,size:i%2?3:5}});v.seen=0
- });return db
+ })
+ db.users.u0.signal={version:0,game:games[0],mode:'Easygoing',offer:'Navigate',need:'Support',end:Date.now()+7200000}
+ return db
 }
 let db=mode?null:JSON.parse(localStorage.squadV1||'null')||demo(),busy=false
 async function sync(a,j,data,extra={}){
@@ -14,7 +16,7 @@ async function sync(a,j,data,extra={}){
  try{
  let next
  if(mode)next=await (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,j,data,...extra})})).json()
- else{update(db,'self',{a,j,data});localStorage.squadV1=JSON.stringify(db);next=view(db,'self')}
+ else{update(db,'self',{a,j,data});if(a==='exchange'&&db.users[j]?.bot&&db.users.self.signal?.pick===j)update(db,j,{a,j:'self'});localStorage.squadV1=JSON.stringify(db);next=view(db,'self')}
  if(next?.error){if(!me&&!D.open)loginPage();throw Error(next.error)}
  if(next?.onboard){closeBox();me=state=null;profile(false);return true}
  if(!next){section='';disconnectFeed();filter={};tab=0;state=me=null;closeBox();loginPage();return true}
@@ -35,7 +37,7 @@ function draw(){
  $('header').innerHTML=`<div class=brand><i>${I('Gamepad2')}</i>Squad<em>Swipe</em></div><nav>${tabs.map((t,i)=>B(t,'go('+i+')',tab===i?'on':'',['Compass','Zap','Users','MessageCircle','Bookmark'][i])).join('')}</nav><div class="wrap frame${me.frame||0}">${me?B(avatar(me)+'<span class=profileName>'+E(me.name)+'</span>'+I('ChevronDown'),'profile()','bare')+bell():''}</div>`
  const list=Object.values(people).sort((a,b)=>Number(b.invite)-Number(a.invite)||score(b)-score(a))
  if(section){
- M.innerHTML=sectionBar()+({Radar:radar,Friends:friends,Locker:locker,Clubs:clubs,Pulse:pulse,Party:party,Explore:exploreGames}[section])(list)
+ M.innerHTML=sectionBar()+({Radar:radar,Friends:friends,Locker:locker,Clubs:clubs,Pulse:pulse,Party:party,Explore:exploreGames,Signals:signals}[section])(list)
  return
  }
  const options=list.filter(p=>!p.recent&&!state.likes.includes(p.id)&&!state.passed.includes(p.id)&&Object.entries(filter).every(([k,v])=>!v|| (k==='online'?p.online:Array.isArray(p[k])?p[k].includes(v):p[k]===v)))
@@ -131,7 +133,7 @@ function loginPage(){
  <h1>Everyone’s offline.<br>You’ve got two hours.<br><em>Who’s in?</em></h1>
  <p>Need a third for ranked or a co-op partner who won’t skip the cutscenes? Find players who share your games, your schedule, and your idea of a good time.</p>
  <p>Swipe right to team up. When you both say yes, chat opens. Start a lobby tonight or plan your next session.</p>
- <div class="wrap">${B('Create account','profile(true)','primary','Gamepad2')}<a href="/arcade">Play Arcade ↗</a><a href="/?demo">Try the demo ↗</a></div></section>
+ <div class="wrap">${B('Create account','profile(true)','primary','Gamepad2')}<a href="/?demo">Try the demo ↗</a></div></section>
  <section class="panel"><h2>Sign in</h2><form>${credentials}<button class=primary>Sign in</button></form>
  <small>Email addresses are unverified and password resets are unavailable.</small>${B('Privacy & community rules','rules()','bare')}<p id=error></p></section></div></div>`
  M.querySelector('form').onsubmit=e=>{e.preventDefault();tab=0;sync('login',undefined,null,Object.fromEntries(new FormData(e.target)))}

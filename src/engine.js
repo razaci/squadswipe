@@ -11,7 +11,7 @@ function view(db,id){
  for(const [k,r] of Object.entries(db.rooms))if(r.members.every(j=>visible(db,id,j))&&r.end>Date.now()){
  if(r.private&&!r.members.includes(id)&&!r.invited?.includes(id))continue; if(!r.members.includes(id)&&r.members.some(j=>!people[j]))continue;rooms[k]=r.members[0]===id?r:{...r,invited:undefined};if(r.members.includes(id))logs[k]=db.logs[k]||[]
  }
- return {posts:communityView(db,id,people),read:u.read||{},me:{...u.p,...progress(db,id),id},people,logs,rooms,likes:u.likes,passed:u.passed,saved:u.saved,votes:u.votes}
+ return {signals:signalView(db,id,people,rooms),posts:communityView(db,id,people),read:u.read||{},me:{...u.p,...progress(db,id),id},people,logs,rooms,likes:u.likes,passed:u.passed,saved:u.saved,votes:u.votes}
 }
 function valid(p){
  if(!p||!/^[-a-zA-Z0-9_]{2,20}$/.test(p.name)||typeof p.bio!='string'||p.bio.length>180||![0,1,2,3].includes(p.pic)||!['games','styles','times'].every(k=>Array.isArray(p[k])&&p[k].length&&p[k].every(t=>typeof t=='string'&&t.length<40&&t.length))||!['platform','region','skill','mic'].every(k=>typeof p[k]=='string'&&p[k].length<40))throw Error('Check your profile fields.')
@@ -23,6 +23,7 @@ function update(db,id,{a,j,data}){
  const u=db.users[id],v=db.users[j],r=db.rooms[j],add=k=>{if(!u[k].includes(j))u[k].push(j)},remove=k=>u[k]=u[k].filter(x=>x!==j)
  u.seen=Date.now()
  if(!a)return
+ if(a==='tune'||a==='encore'||a==='exchange')return tune(db,id,a,j,data)
  if(['post','react','removePost','ready','pickGame','beacon','officer','inviteMember','again','keep','weekly'].includes(a))return socialize(db,id,a,j,data)
  if(a==='read'){
  const log=view(db,id).logs[j]
@@ -181,6 +182,50 @@ function socialize(db,id,a,j,d){
  db.rooms['r'+(++db.seq)]={game:r.game,title:r.title,size:r.size,private:true,invited:r.members.slice(1),members:[id],start,end:a==='keep'?9e15:start+7200000,live:a!=='keep'};return
  }
  throw Error('Only eligible hosts can make this change.')
+}
+const signalRoles=['Support','Navigate','Teach','Learn','Lead','Follow'],signalMoods=['Easygoing','Focused','Quiet • text only','Goofy']
+function signalView(db,id,people,rooms){
+ const u=db.users[id],now=Date.now(),mine=u.signal?.end>now?u.signal:null,pairs=[],encores={}
+ if(mine)for(const [j,p] of Object.entries(people)){
+ const v=db.users[j],s=v.signal
+ if(!s||s.end<=now||p.recent||((u.p.hidden||p.hidden)&&!p.matched))continue
+ if(s.game!==mine.game||s.mode!==mine.mode||mine.offer!==s.need||mine.need!==s.offer)continue
+ if(p.platform!==u.p.platform&&!(p.cross===crossList[1]&&u.p.cross===crossList[1]))continue
+ if(!p.games.includes(s.game)||!u.p.games.includes(s.game))continue
+ const minutes=Math.floor((Math.min(mine.end,s.end)-now)/60000)
+ if(minutes>=10)pairs.push({id:j,minutes,asked:mine.pick===j&&mine.target===s.version})
+ }
+ for(const [k,r] of Object.entries(rooms)){
+ if(!r.members.includes(id)||r.members.length<2||r.members.length>8)continue
+ const own=u.encores?.[k]>now
+ encores[k]={own,all:own&&r.members.every(j=>db.users[j].encores?.[k]>now)}
+ }
+ return {mine,pairs,encores}
+}
+function tune(db,id,a,j,d){
+ const u=db.users[id],now=Date.now()
+ if(a==='tune'){
+ if(d===null){delete u.signal;return}
+ if(!u.p.games.includes(d?.game)||!signalMoods.includes(d.mode)||!signalRoles.includes(d.offer)||!signalRoles.includes(d.need)||d.offer===d.need||![20,40,60,90,120].includes(d.minutes))throw Error('Check the game, time and two different roles.')
+ u.signal={version:++db.seq,game:d.game,offer:d.offer,need:d.need,mode:d.mode,end:now+d.minutes*60000}
+ return
+ }
+ const snapshot=view(db,id)
+ if(a==='encore'){
+ if(!Object.hasOwn(snapshot.signals.encores,j))throw Error('Join a group of 2–8 players first.')
+ const votes=u.encores??={}
+ for(const k in votes)if(votes[k]<=now)delete votes[k]
+ if(votes[j])delete votes[j];else votes[j]=Math.min(now+1800000,db.rooms[j].end)
+ return
+ }
+ if(!snapshot.signals.pairs.some(x=>x.id===j))throw Error('This signal is no longer available.')
+ const v=db.users[j],s=u.signal
+ if(s.pick===j&&s.target===v.signal.version){delete s.pick;return}
+ s.pick=j;s.target=v.signal.version
+ if(v.signal.pick!==id||v.signal.target!==s.version)return
+ if([id,j].some(x=>Object.values(db.rooms).filter(r=>r.duo&&r.end>now&&r.members.includes(x)).length>=3))throw Error('Please leave a previous duo first.')
+ db.rooms['r'+(++db.seq)]={duo:true,private:true,title:s.mode+' · '+s.offer+' + '+s.need,game:s.game,start:now,end:Math.min(s.end,v.signal.end),size:2,members:[id,j],live:true}
+ delete u.signal;delete v.signal
 }
 
 export {account,valid,update,view}
