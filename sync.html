@@ -4,7 +4,7 @@
 </style>
 <header><a href="https://squadswipe.pages.dev/">← SquadSwipe</a><b>SQUADSYNC / LOCAL</b></header>
 <h1>Ship log & teammates</h1><p>Keep a personal roster on this browser profile. Anyone using this browser profile can see it. No journal, screenshot or player names are sent to SquadSwipe.</p>
-<div id=liveStatus hidden class=metric></div><div id=ships></div><section id=owner hidden><h3>Owner · public ship</h3><label><input type=checkbox id=broadcast> Update the public spotlight from this folder while connected</label><small>Shares the latest ship’s model, name, ID, hull, jump range, capacity and snapshot time. Your last published snapshot stays visible when disconnected.</small><p id=published></p><button id=resetShip>Restore default spotlight</button></section>
+<div id=liveStatus hidden class=metric></div><div id=ships></div><div id=hullPanel></div><section id=owner hidden><h3>Owner · public ship</h3><label><input type=checkbox id=broadcast> Update the public spotlight from this folder while connected</label><small>Shares the latest ship’s model, name, ID, hull, jump range, capacity and snapshot time. Your last published snapshot stays visible when disconnected.</small><p id=published></p><button id=resetShip>Restore default spotlight</button></section>
 <details id=elite><summary>Connect Elite Dangerous · PC</summary>
 <p>In Chrome or Edge select your Elite Dangerous folder. Keep this tab open to check new journal events every 20 seconds and fuel and cargo every 5 seconds. Reconnect after closing the page. Background tabs can slow checks.</p>
 <code>%USERPROFILE%\Saved Games\Frontier Developments\Elite Dangerous</code>
@@ -26,6 +26,7 @@
 <div role=status id=status></div>
 <script>
 const games=/*GAME_LIST*/,el=id=>document.getElementById(id),say=t=>el('status').textContent=t,E=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+/*HULLS*/
 /*PARSER*/
 const seed=/*PRIVATE*/null,storeKey='squadsync-v1'
 let connected={ships:{},players:{}},db=seed||{ships:{},players:{}},dir=null,files=new Map(),reading=false
@@ -40,6 +41,8 @@ let featured={name:'WARBIRD',model:'Federal Corvette',ident:'RAZACI',jump:14.492
 function render(){
  const fleet=Object.values(db.ships).sort((a,b)=>b.at-a.at)
  const ship=fleet[0]||featured
+ const key=hullKey(ship.model)
+ if(location.protocol!=='file:')el('hullPanel').innerHTML=(key?`<img style="background:#b9cddd" alt="${E(hullCatalog[key])} reference" referrerpolicy=no-referrer src="${hullImage(key)}" onerror="this.hidden=true">${hullNotice}`:'')+'<p><a href="/#hangar">Open Ship Hangar ↗</a> · <a href="/?demo#hangar">Preview viewer ↗</a></p>'
  const metric=(title,value)=>`<div class=metric><small>${title}</small><strong>${E(value)}</strong></div>`
  el('ships').innerHTML=`<section class=hangar><b>ELITE DANGEROUS / ${fleet.length?'LAST RECORDED SHIP':'FEATURED SHIP'}</b><h2>${E(ship.name||ship.model)}</h2><h3>${E(ship.model)} · ${E(ship.ident||'No ID')}</h3>${db.image?.startsWith('data:image/jpeg;base64,')?`<img src="${E(db.image)}" alt="My ship screenshot">`:''}<div class=grid>${metric('Jump range',ship.jump!=null?Number(ship.jump).toFixed(2)+' ly':'—')}${metric('Cargo capacity',ship.cargo!=null?ship.cargo+' t':'—')}${metric('Hull at log time',ship.hull!=null?Math.round(ship.hull*100)+'%':'—')}</div><p>${new Date(ship.at).toLocaleString()} · ${fleet.length?'Journal snapshot':'Community spotlight · connect to see yours'}</p>${fleet.slice(1).map(s=>'<div>'+E(s.model)+' · '+E(s.name)+' · '+E(s.ident)+'</div>').join('')}</section>`
  const rows=Object.entries(db.players).filter(([,p])=>(el('filter').selectedIndex===0||p.game===el('filter').value)&&(!el('saved').checked||p.star)).sort((a,b)=>b[1].at-a[1].at)

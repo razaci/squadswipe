@@ -7,6 +7,7 @@ function demo(){
  v.bot=i!==4;v.seen=0;if(i%2===0)v.likes=['self'];db.users['u'+i]=v
  update(db,'u'+i,{a:'create',data:{game:v.p.games[0],title:['Unrated • Chill comms','Zero Build trios','Evening extraction crew','Ranked after work','Tactical Tuesdays','Weekend builders'][i],hours:i<2?2:0,size:i%2?3:5}});v.seen=0
  })
+ db.users.u0.toons=[{id:10001,game:'Apex Legends',name:'Wraith',hero:'Wraith',mark:'✦',role:'Skirmisher'}];db.users.u0.activeToon=10001
  db.users.u0.signal={version:0,game:games[0],mode:'Easygoing',offer:'Navigate',need:'Support',end:Date.now()+7200000}
  return db
 }
@@ -19,11 +20,12 @@ async function sync(a,j,data,extra={}){
  else{update(db,'self',{a,j,data});if(a==='exchange'&&db.users[j]?.bot&&db.users.self.signal?.pick===j)update(db,j,{a,j:'self'});localStorage.squadV1=JSON.stringify(db);next=view(db,'self')}
  if(next?.error){if(!me&&!D.open)loginPage();throw Error(next.error)}
  if(next?.onboard){closeBox();me=state=null;profile(false);return true}
- if(!next){sharedOnce=false;fridgeGame='';fridgeText='';fridgeOnline=false;section='';disconnectFeed();filter={};tab=0;state=me=null;closeBox();loginPage();return true}
+ if(!next){sharedOnce=false;models.clear();launchpadGame='';launchpadText='';launchpadOnline=false;section='';disconnectFeed();filter={};tab=0;state=me=null;closeBox();loginPage();return true}
  let change=JSON.stringify(next)!==JSON.stringify(state)
  if(!a&&state&&change&&Object.keys(next.logs).some(k=>!state.logs[k]||next.logs[k].length>state.logs[k].length))notifyPlayer()
  if(!a&&me&&people){const friend=Object.values(next.people).find(p=>p.friend&&p.online&&people[p.id]&&!people[p.id].online);if(friend)toast(E(friend.name)+' is online')}
  state=next;me=next.me;people=next.people;connectFeed();openShared()
+ if(section==='Studio'&&!a&&$('.studio'))return true
  if(a||section==='Toons'&&!$('#toonGame')||section!=='Toons'&&(change||tab===1))draw()
  if(change&&D.open&&$('#inbox'))inbox()
  if(chat&&D.open&&change){if(next.logs[chat])showLog();else closeBox()}
@@ -34,10 +36,12 @@ const overlap=(p,k)=>p[k].filter(x=>me[k].includes(x)).length/Math.min(me[k].len
 function score(p){return rating(me,p)}
 const act=(t,a,id,c='',i='')=>B(t,`sync('${a}','${id}')`,c,i)
 function draw(){
+ if(section!=='Studio'&&stageApi){stageApi.dispose();stageApi=null}
  $('header').innerHTML=`<div class=brand><i>${I('Gamepad2')}</i>Squad<em>Swipe</em></div><nav>${tabs.map((t,i)=>B(t,'go('+i+')',!section&&tab===i?'on':'',['Compass','Zap','Users','MessageCircle','Bookmark'][i])).join('')}</nav><div class="wrap frame${me.frame||0}">${me?B(avatar(me)+'<span class=profileName>'+E(me.name)+'</span>'+I('ChevronDown'),'profile()','bare')+bell():''}</div>`
  const list=Object.values(people).sort((a,b)=>Number(b.invite)-Number(a.invite)||score(b)-score(a))
  if(section){
- if(section==='Fridge'){drawFridge(list);return}
+ if(section==='Studio'){paintStudio();return}
+ if(section==='Launchpad'){drawLaunchpad(list);return}
  M.innerHTML=sectionBar()+({Radar:radar,Friends:friends,Locker:locker,Clubs:clubs,Pulse:pulse,Party:party,Explore:exploreGames,Signals:signals,Toons:myToons}[section])(list)
  return
  }
@@ -134,7 +138,7 @@ function loginPage(){
  <h1>Everyone’s offline.<br>You’ve got two hours.<br><em>Who’s in?</em></h1>
  <p>Need a third for ranked or a co-op partner who won’t skip the cutscenes? Find players who share your games, your schedule, and your idea of a good time.</p>
  <p>Swipe right to team up. When you both say yes, chat opens. Start a lobby tonight or plan your next session.</p>
- <div class="wrap">${B('Create account','profile(true)','primary','Gamepad2')}<a href="/?demo#fridge">Open demo Fridge ↗</a><a href="/sync">SquadSync ↗</a><a href="/?demo">Try the demo ↗</a></div></section>
+ <div class="wrap">${B('Create account','profile(true)','primary','Gamepad2')}<a href="/?demo#hangar">Ship Hangar ↗</a><a href="/?demo#apex">Character Gallery ↗</a><a href="/sync">SquadSync ↗</a><a href="/?demo">Try the demo ↗</a></div></section>
  <section class="panel"><h2>Sign in</h2><form>${credentials}<button class=primary>Sign in</button></form>
  <small>Email addresses are unverified and password resets are unavailable.</small>${B('Privacy & community rules','rules()','bare')}<p id=error></p></section></div></div>`
  M.querySelector('form').onsubmit=e=>{e.preventDefault();tab=0;sync('login',undefined,null,Object.fromEntries(new FormData(e.target)))}

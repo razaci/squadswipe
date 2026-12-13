@@ -65,7 +65,7 @@ function personalize(f){
 
 let section='',radarGame='',tonight=false
 function sectionBar(){
- const options=[['Fridge','Fridge','Bookmark'],['Toons','My Toons','Gamepad2'],['Signals','Signals','Sparkles'],['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users'],['Pulse','Activity','Sparkles'],['Party','Party Finder','Gamepad2'],['Explore','Explore','Target']]
+ const options=[['Launchpad','Launchpad','Bookmark'],['Toons','My Toons','Gamepad2'],['Signals','Signals','Sparkles'],['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users'],['Pulse','Activity','Sparkles'],['Party','Party Finder','Gamepad2'],['Explore','Explore','Target']]
  return (state.news?'<section class=sheet>'+E(state.news)+'</section>':'')+'<div class=clubBar><a class=badge href=/sync target=_blank rel=noopener>SquadSync ↗</a>'+options.map(([k,t,i])=>B(k==='Signals'&&state.signals?.pairs.length?t+' · '+state.signals.pairs.length:t,`hub('${k}')`,section===k?'active':k==='Signals'?'primary':'',i)).join('')+'</div>'
 }
 function hub(k){closeBox();section=section===k?'':k;draw()}
@@ -136,8 +136,9 @@ function historyBox(){
 let sharedOnce=false
 function openShared(){
  if(sharedOnce)return
- if(location.hash==='#toons')section='Toons'
- else if(!location.hash||location.hash==='#fridge')section='Fridge'
+ if(['#hangar','#apex'].includes(location.hash)){section='Studio';studioGame=location.hash==='#hangar'?'Elite Dangerous':'Apex Legends'}
+ else if(location.hash==='#toons')section='Toons'
+ else if(!location.hash||['#fridge','#launchpad'].includes(location.hash))section='Launchpad'
  sharedOnce=true
  if(location.hash==='#crew')setTimeout(crewSearch,0)
  const id=new URLSearchParams(location.search).get('player')
