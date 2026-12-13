@@ -65,7 +65,7 @@ function personalize(f){
 
 let section='',radarGame='',tonight=false
 function sectionBar(){
- const options=[['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy']]
+ const options=[['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users']]
  return '<div class=clubBar>'+options.map(([k,t,i])=>B(t,`hub('${k}')`,section===k?'active':'',i)).join('')+'</div>'
 }
 function hub(k){closeBox();section=section===k?'':k;draw()}
@@ -110,4 +110,24 @@ function locker(){
  <p class=minor>Earn 40 XP for a daily session check-in with another player and 20 XP for each endorsement you receive.</p></section>
  <section class=panel><div class=label>Weekly challenge</div><h2>Three days together</h2><p>Check in on three different days this week for 50 extra XP.</p><progress class=meter value=${Math.min(me.weekly,3)} max=3></progress><small>${me.weekly>=3?'Completed':me.weekly+' of 3 days'} · Resets Monday UTC</small><p>${me.today?'Checked in today':'Open an active Play Now lobby to check in.'}</p>${B('Play Now','go(1)','primary')}</section></div>
  <div class=label>Profile frames</div><div class=split>${frameNames.map((name,i)=>`<section class="panel frame${i}"><div class=flexline>${avatar(me)}<b>${name}</b></div><p>${me.level<=i?'Unlock at level '+(i+1):i===me.frame?'Equipped':B('Equip',`sync('frame',undefined,${i})`)}</p></section>`).join('')}</div>`
+}
+function clubs(){
+ const entries=Object.entries(state.rooms)
+ const events=entries.filter(([,r])=>r.kind).sort((a,b)=>a[1].start-b[1].start)
+ return '<h1>Communities</h1><p>Join a group chat for one of your games. Members can see your profile and chat history.</p>'+me.games.map((g,i)=>{
+ const room=entries.find(([,r])=>r.club&&r.game===g&&r.members.includes(me.id))
+ return `<section class=panel><div class=row>${game(g)}${room?B('Chat · '+room[1].members.length,`openChat('${room[0]}')`,'primary')+act('Leave','leave',room[0]):B('Join',`sync('club',null,me.games[${i}])`,'primary')}</div></section>`
+ }).join('')+'<h2>Events & tournaments</h2>'+B('Host an event','go(1);createRoom()','primary')+events.map(([k,r])=>`<section class=panel>${game(r.game)}<h2>${E(r.title)}</h2>${eventTools(k,r)}<p>${timing(r)} · ${r.members.length}/${r.size}</p>${r.members.includes(me.id)?B('Group chat',`openChat('${k}')`)+B('Calendar',`calendarFile('${k}')`):r.champion?'Finished':r.members.length<r.size?act('Join','join',k,'primary'):'Full'}</section>`).join('')
+}
+function eventTools(k,r){
+ if(!r.kind)return ''
+ const name=id=>id===me.id?'You':E(people[id]?.name||'Former player')
+ return '<small>'+E(r.kind)+'</small>'+(r.champion?'<h3>Winner · '+name(r.champion)+'</h3>':r.kind==='Tournament'&&r.members[0]===me.id&&r.start<=Date.now()&&r.members.length>1?B('Record winner',`recordWinner('${k}')`):'')
+}
+function recordWinner(k){
+ modal('Final result','<form><label>Select the winner<select name=winner>'+state.rooms[k].members.map(id=>`<option value="${id}">${id===me.id?'You':E(people[id].name)}</option>`).join('')+'</select></label><button class=primary>Confirm final result</button></form>')
+ submit(f=>sync('winner',k,f.get('winner')))
+}
+function callInvite(){
+ if(confirm('Send a Jitsi Meet link in this chat? Anyone with the link can join. Calls open on Jitsi, which may ask the host to sign in.'))sync('msg',chat,'https://meet.jit.si/SquadSwipe-'+crypto.randomUUID())
 }

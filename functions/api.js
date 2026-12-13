@@ -49,6 +49,7 @@ export async function onRequestPost({request,env}){
  const db=row.payload,u=db.users[id],touch=u&&Date.now()-u.seen>20000
  if(u?.until>Date.now()&&a!=='deleteAccount'){cookie();return fail('Account restricted.')}
  const before=structuredClone(db)
+ if(u&&u.founding===undefined)u.founding=true
  if(a==='deleteAccount'){
  purge(db,id)
  }else if(!u){

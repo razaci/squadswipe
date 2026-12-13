@@ -34,7 +34,7 @@ function draw(){
  $('header').innerHTML=`<div class=brand><i>${I('Gamepad2')}</i>Squad<em>Swipe</em></div><nav>${tabs.map((t,i)=>B(t,'go('+i+')',tab===i?'on':'',['Compass','Zap','Users','MessageCircle','Bookmark'][i])).join('')}</nav><div class="wrap frame${me.frame||0}">${me?B(avatar(me)+'<span class=profileName>'+E(me.name)+'</span>'+I('ChevronDown'),'profile()','bare')+bell():''}</div>`
  const list=Object.values(people).sort((a,b)=>Number(b.invite)-Number(a.invite)||score(b)-score(a))
  if(section){
- M.innerHTML=sectionBar()+({Radar:radar,Friends:friends,Locker:locker}[section])(list)
+ M.innerHTML=sectionBar()+({Radar:radar,Friends:friends,Locker:locker,Clubs:clubs}[section])(list)
  return
  }
  const options=list.filter(p=>!state.likes.includes(p.id)&&!state.passed.includes(p.id)&&Object.entries(filter).every(([k,v])=>!v|| (k==='online'?p.online:Array.isArray(p[k])?p[k].includes(v):p[k]===v)))
@@ -48,7 +48,7 @@ function draw(){
  }else if(tab<3){
  let rows=Object.entries(state.rooms).filter(([k,r])=>r.live===(tab===1)).sort((a,b)=>(a[1].start||0)-(b[1].start||0)).map(([k,r])=>{
  let joined=r.members.includes(me.id)
- return `<section class=panel><div class=row>${game(r.game)}<small>${r.members.length}/${r.size} players ${r.live?timing(r):''}</small></div><h2>${E(r.title)}</h2><p>${r.members.map(j=>j===me.id?'You':E(people[j].name)).join(' · ')}</p><div class=wrap>${joined&&r.live&&r.start<=Date.now()&&r.members.length>1&&!me.today?act('Check in +40 XP','checkin',k):''}${joined&&r.live&&r.start?B('Add to calendar',`calendarFile('${k}')`):''}${joined?B('Group chat',`openChat('${k}')`,'primary')+act('Leave','leave',k):r.members.length<r.size?act('Join','join',k,'primary'):'Full'}${r.members.filter(j=>j!==me.id).map(j=>B(E(people[j].name),`more('${j}')`,'bare','Ellipsis')).join('')}</div></section>`}).join('')
+ return `<section class=panel><div class=row>${game(r.game)}<small>${r.members.length}/${r.size} players ${r.live?timing(r):''}</small></div><h2>${E(r.title)}</h2>${eventTools(k,r)}<p>${r.members.map(j=>j===me.id?'You':E(people[j].name)).join(' · ')}</p><div class=wrap>${joined&&r.live&&r.start<=Date.now()&&r.members.length>1&&!me.today?act('Check in +40 XP','checkin',k):''}${joined&&r.live&&r.start?B('Add to calendar',`calendarFile('${k}')`):''}${joined?B('Group chat',`openChat('${k}')`,'primary')+act('Leave','leave',k):r.champion?'Finished':r.members.length<r.size?act('Join','join',k,'primary'):'Full'}${r.members.filter(j=>j!==me.id).map(j=>B(E(people[j].name),`more('${j}')`,'bare','Ellipsis')).join('')}</div></section>`}).join('')
  M.innerHTML+=rows||'<div class=panel>Start the first group here.</div>'
  }else{
  M.innerHTML+=list.filter(p=>tab===3?p.matched||p.request:state.saved.includes(p.id)).map(p=>`<div class=panel><div class=row><div class=wrap>${avatar(p)}<b>${E(p.name)}<br><small>${p.matched?'Matched':p.invite?'Play invite':p.request?'Team request':'Saved'}</small></b></div><div class=wrap>${p.matched?B('Chat',`openChat('${p.id}')`,'primary'):state.likes.includes(p.id)?'Pending':B('Team up',`choose('like','${p.id}')`,'primary')}${p.request?act('Decline','pass',p.id):''}${tab===4?act('Remove','save',p.id):''}${B('More',`more('${p.id}')`)}</div></div><p>${E(state.logs[p.id]?.at(-1)?.text||p.bio)}</p></div>`).join('')||'<div class=panel>'+(tab===3?'Mutual matches and play invites will appear here.':'Bookmark players in Discover to find them here.')+'</div>'
@@ -92,7 +92,7 @@ function more(j){
 }
 function block(j,report=false){modal('Hide this player?',`<p>This hides their profile, messages and shared groups permanently. ${report?(mode?'A report will be stored for the site operator.':'Demo reports stay in this browser.'):''}</p><form>${report?'<textarea required maxlength=500 placeholder="What happened?" name=reason></textarea>':''}<button class=primary>Confirm block</button></form>`);submit(f=>sync(report?'report':'block',j,f.get('reason')))}
 function openChat(j){
- chat=j;modal(E(people[j]?.name||state.rooms[j].title),`<div class=log></div>${B('Share Discord invite','discordInvite()','bare')}<form><input required maxlength=600 name=text placeholder="Write a message…" autocomplete=off><button class=primary>Send</button></form>`)
+ chat=j;modal(E(people[j]?.name||state.rooms[j].title),`<div class=log></div>${B('Voice or video','callInvite()','bare')}${B('Share Discord invite','discordInvite()','bare')}<form><input required maxlength=600 name=text placeholder="Write a message…" autocomplete=off><button class=primary>Send</button></form>`)
  showLog();D.querySelector('form').onsubmit=async e=>{e.preventDefault();let input=D.querySelector('input');if(await sync('msg',j,input.value))input.value='';input.focus()}
 }
 D.oncancel=()=>chat=''
@@ -108,7 +108,7 @@ function filters(){
  submit(f=>{filter=Object.fromEntries(f);draw();return true})
 }
 function createRoom(){
- modal(tab===1?'Host a lobby':'Create a squad',`<form><label>Group name<input name=title required maxlength=80 placeholder="Chill runs, mic optional"></label>${select('Game','game',me.games)}${select('Total players','size',[2,3,4,5,6,8],4)}${tab===1?'<label>Start time · leave blank to play now<input type=datetime-local name=start></label><small>Local time · '+E(Intl.DateTimeFormat().resolvedOptions().timeZone)+'</small>'+select('Duration in hours','hours',[1,2,3,4],2):''}<button class=primary>Create</button></form>`)
+ modal(tab===1?'Host a lobby':'Create a squad',`<form><label>Group name<input name=title required maxlength=80 placeholder="Chill runs, mic optional"></label>${select('Game','game',me.games)}${select('Total players','size',[2,3,4,5,6,8],4)}${tab===1?select('Format','kind',['Session','Event','Tournament'])+'<label>Start time · leave blank to play now<input type=datetime-local name=start></label><small>Local time · '+E(Intl.DateTimeFormat().resolvedOptions().timeZone)+'</small>'+select('Duration in hours','hours',[1,2,3,4],2):''}<button class=primary>Create</button></form>`)
  submit(f=>sync('create',undefined,{...Object.fromEntries(f),start:f.get('start')?new Date(f.get('start')).getTime():0,size:+f.get('size'),hours:+f.get('hours')}))
 }
 const credentials='<label>Email<input type=email name=login required autocomplete=username></label><label>Password<input name=password type=password minlength=8 required></label>'
@@ -179,7 +179,7 @@ async function upload(el){
 }
 function searchGames(input){for(let l of D.querySelectorAll('.library label'))l.hidden=!l.textContent.toLowerCase().includes(input.value.toLowerCase())}
 const invitePattern=/^https:\/\/(?:discord\.gg\/|discord\.com\/invite\/)[a-zA-Z0-9_-]{2,64}$/
-function discordLink(t){return invitePattern.test(t)?`<a href="${E(t)}" target="_blank" rel="noopener noreferrer">Join on Discord ↗</a>`:E(t)}
+function discordLink(t){if(/^https:\/\/meet\.jit\.si\/SquadSwipe-[a-f0-9-]{36}$/.test(t))return `<a href="${E(t)}" target="_blank" rel="noopener noreferrer">Join voice or video on Jitsi ↗</a>`;return invitePattern.test(t)?`<a href="${E(t)}" target="_blank" rel="noopener noreferrer">Join on Discord ↗</a>`:E(t)}
 function discordInvite(){let t=prompt('Paste a Discord invite link to preview it in your message. Only share links you trust.')?.trim();if(!t)return;if(!invitePattern.test(t))return alert('Use https://discord.gg/code or https://discord.com/invite/code');D.querySelector('[name=text]').value=t}
 function preferences(){
  modal('Preferences',`<p>Browser alerts work while SquadSwipe is open.</p>${B(localStorage.alerts==='on'?'Disable alerts':'Enable alerts','toggleAlerts()')}<div class=label>Theme color</div><p>Choose a color for this device.</p><div class="wrap settings">${['Lime','Ice','Sunset'].map((t,i)=>B(t,'theme('+i+')',Number(localStorage.theme||0)===i?'selected':'')).join('')}</div>`)

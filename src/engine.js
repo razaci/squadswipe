@@ -34,13 +34,23 @@ function update(db,id,{a,j,data}){
  if(a==='profile'){u.p=valid(data);return}
  if(a==='undo'){u.passed.pop();return}
  if(a==='reset'){u.passed=[];return}
+ if(a==='club'&&u.p.games.includes(data)){
+ const open=Object.values(db.rooms).filter(x=>x.club&&x.game===data&&x.end>Date.now())
+ if(open.some(x=>x.members.includes(id)))throw Error('Already joined.')
+ const club=open.find(x=>x.members.length<x.size&&x.members.every(y=>visible(db,id,y)))
+ if(club)club.members.push(id)
+ else db.rooms['r'+(++db.seq)]={club:true,start:Date.now(),title:data+' community',game:data,size:50,members:[id],end:9e15,live:false}
+ return
+ }
  if(a==='create'){
  if(!data||typeof data.title!='string'||!data.title.trim()||data.title.length>80||!u.p.games.includes(data.game)||![2,3,4,5,6,8].includes(data.size)||![1,2,3,4,0].includes(data.hours))throw Error('Check lobby settings')
  if(data.start&&(!Number.isSafeInteger(data.start)||data.start<=Date.now()||data.start>Date.now()+366*86400000||!data.hours))throw Error('Choose a future start within one year.')
  const start=data.start||Date.now()
- db.rooms['r'+(++db.seq)]={start,title:data.title,game:data.game,size:data.size,members:[id],end:data.hours?start+data.hours*3600000:9e15,live:!!data.hours};return
+ db.rooms['r'+(++db.seq)]={kind:data.hours&&['Tournament','Event'].includes(data.kind)?data.kind:'',start,title:data.title,game:data.game,size:data.size,members:[id],end:data.hours?start+data.hours*3600000:9e15,live:!!data.hours};return
  }
  if(r&&r.members.every(x=>visible(db,id,x))&&r.end>Date.now()){
+ if(a==='winner'&&r.kind==='Tournament'&&r.members[0]===id&&r.start<=Date.now()&&r.members.length>1&&!r.champion&&r.members.includes(data)){r.champion=data;return}
+ if(a==='join'&&r.champion)throw Error('Tournament finished.')
  if(a==='join'&&r.instant&&r.members.some(x=>db.users[x].p.platform!==u.p.platform||db.users[x].p.region!==u.p.region))throw Error('Only matching regions and platforms can join this instant squad.')
  if(a==='join'&&r.members.length<r.size&&!r.members.includes(id)){r.members.push(id);return}
  if(a==='leave'&&r.members.includes(id)){r.members=r.members.filter(x=>x!==id);if(!r.members.length)delete db.rooms[j];return}

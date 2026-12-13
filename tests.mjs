@@ -73,3 +73,15 @@ test('check-in requires another player and prevents repeat XP',()=>{
  assert.equal(view(db,'u1').me.xp,40)
  assert.throws(()=>update(db,'u1',{a:'frame',data:3}))
 })
+test('community membership and host-only tournament result',()=>{
+ const db=testDB()
+ for(const id of ['u1','u2'])update(db,id,{a:'club',data:'Raft'})
+ assert.equal(db.rooms.r1.members.length,2)
+ update(db,'u1',{a:'create',data:{game:'Raft',title:'Race',kind:'Tournament',hours:2,size:4}})
+ update(db,'u2',{a:'join',j:'r2'})
+ const result={a:'winner',j:'r2',data:'u2'}
+ assert.throws(()=>update(db,'u2',result))
+ update(db,'u1',result)
+ assert.equal(db.rooms.r2.champion,'u2')
+ assert.throws(()=>update(db,'u1',result))
+})
