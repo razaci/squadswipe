@@ -172,3 +172,12 @@ test('toon collection is private until equipped and removal resets the avatar',(
  update(db,'u1',{a:'retire',data:id})
  assert(!view(db,'u2').people.u1.toon)
 })
+test('Fridge pins stay private and do not change matchmaking games',()=>{
+ const db=testDB()
+ const pin=()=>update(db,'u1',{a:'pinGame',data:'Apex Legends'})
+ pin()
+ assert.deepEqual(view(db,'u1').pins,['Apex Legends'])
+ assert.deepEqual(view(db,'u2').pins,[])
+ assert.deepEqual(view(db,'u1').me.games,['Raft'])
+ pin();assert.deepEqual(view(db,'u1').pins,[])
+})

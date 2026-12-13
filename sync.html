@@ -33,7 +33,9 @@ try{db=JSON.parse(localStorage.getItem(storeKey))||db}catch{}
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(db))}catch{say('Storage full or unavailable. New changes are temporary.')}}
 function options(select,list){for(const name of list)el(select).add(new Option(name,name))}
 options('game',games);options('filter',games)
-el('game').value=games.includes(db.game)?db.game:'Elite Dangerous'
+const requestedGame=new URLSearchParams(location.search).get('game')
+el('game').value=games.includes(requestedGame)?requestedGame:games.includes(db.game)?db.game:'Elite Dangerous'
+if(games.includes(requestedGame))el('filter').value=requestedGame
 let featured={name:'WARBIRD',model:'Federal Corvette',ident:'RAZACI',jump:14.492412,cargo:256,hull:1,at:Date.parse('2026-12-12T17:21:35Z')}
 function render(){
  const fleet=Object.values(db.ships).sort((a,b)=>b.at-a.at)

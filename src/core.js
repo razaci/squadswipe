@@ -11,7 +11,7 @@ function view(db,id){
  for(const [k,r] of Object.entries(db.rooms))if(r.members.every(j=>visible(db,id,j))&&r.end>Date.now()){
  if(r.private&&!r.members.includes(id)&&!r.invited?.includes(id))continue; if(!r.members.includes(id)&&r.members.some(j=>!people[j]))continue;rooms[k]=r.members[0]===id?r:{...r,invited:undefined};if(r.members.includes(id))logs[k]=db.logs[k]||[]
  }
- return {signals:signalView(db,id,people,rooms),posts:communityView(db,id,people),read:u.read||{},toons:u.toons||[],me:{...u.p,toon:u.toons?.find(t=>t.id===u.activeToon),...progress(db,id),id},people,logs,rooms,likes:u.likes,passed:u.passed,saved:u.saved,votes:u.votes}
+ return {pins:u.pins||[],signals:signalView(db,id,people,rooms),posts:communityView(db,id,people),read:u.read||{},toons:u.toons||[],me:{...u.p,toon:u.toons?.find(t=>t.id===u.activeToon),...progress(db,id),id},people,logs,rooms,likes:u.likes,passed:u.passed,saved:u.saved,votes:u.votes}
 }
 function valid(p){
  if(!p||!/^[-a-zA-Z0-9_]{2,20}$/.test(p.name)||typeof p.bio!='string'||p.bio.length>180||![0,1,2,3].includes(p.pic)||!['games','styles','times'].every(k=>Array.isArray(p[k])&&p[k].length&&p[k].every(t=>typeof t=='string'&&t.length<40&&t.length))||!['platform','region','skill','mic'].every(k=>typeof p[k]=='string'&&p[k].length<40))throw Error('Check your profile fields.')
@@ -23,6 +23,14 @@ function update(db,id,{a,j,data}){
  const u=db.users[id],v=db.users[j],r=db.rooms[j],add=k=>{if(!u[k].includes(j))u[k].push(j)},remove=k=>u[k]=u[k].filter(x=>x!==j)
  u.seen=Date.now()
  if(!a)return
+ if(a==='pinGame'){
+ if(typeof data!=='string'||!data.trim()||data.length>48)throw Error('Check game title.')
+ const pins=u.pins??=[]
+ if(pins.includes(data))u.pins=pins.filter(g=>g!==data)
+ else if(pins.length<100)pins.unshift(data)
+ else throw Error('Please unpin a game first.')
+ return
+ }
  if(['collect','equip','retire'].includes(a))return toonAction(db,u,a,data)
  if(a==='tune'||a==='encore'||a==='exchange')return tune(db,id,a,j,data)
  if(['post','react','removePost','ready','pickGame','beacon','officer','inviteMember','again','keep','weekly'].includes(a))return socialize(db,id,a,j,data)
