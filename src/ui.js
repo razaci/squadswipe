@@ -17,7 +17,7 @@ async function sync(a,j,data,extra={}){
  else{update(db,'self',{a,j,data});localStorage.squadV1=JSON.stringify(db);next=view(db,'self')}
  if(next?.error){if(!me&&!D.open)loginPage();throw Error(next.error)}
  if(next?.onboard){closeBox();me=state=null;profile(false);return true}
- if(!next){disconnectFeed();filter={};tab=0;state=me=null;closeBox();loginPage();return true}
+ if(!next){section='';disconnectFeed();filter={};tab=0;state=me=null;closeBox();loginPage();return true}
  let change=JSON.stringify(next)!==JSON.stringify(state)
  if(!a&&state&&change&&Object.keys(next.logs).some(k=>!state.logs[k]||next.logs[k].length>state.logs[k].length))notifyPlayer()
  state=next;me=next.me;people=next.people;connectFeed()
@@ -33,10 +33,15 @@ const act=(t,a,id,c='',i='')=>B(t,`sync('${a}','${id}')`,c,i)
 function draw(){
  $('header').innerHTML=`<div class=brand><i>${I('Gamepad2')}</i>Squad<em>Swipe</em></div><nav>${tabs.map((t,i)=>B(t,'go('+i+')',tab===i?'on':'',['Compass','Zap','Users','MessageCircle','Bookmark'][i])).join('')}</nav><div class=wrap>${me?B(avatar(me)+'<span class=profileName>'+E(me.name)+'</span>'+I('ChevronDown'),'profile()','bare')+bell():''}</div>`
  const list=Object.values(people).sort((a,b)=>Number(b.invite)-Number(a.invite)||score(b)-score(a))
+ if(section){
+ M.innerHTML=sectionBar()+({Radar:radar,Friends:friends}[section])(list)
+ return
+ }
  const options=list.filter(p=>!state.likes.includes(p.id)&&!state.passed.includes(p.id)&&Object.entries(filter).every(([k,v])=>!v|| (k==='online'?p.online:Array.isArray(p[k])?p[k].includes(v):p[k]===v)))
  current=options[0]
  const n=Object.values(filter).filter(Boolean).length
  M.innerHTML=`<div class=row><h1>${['Discover players','Play Now','Squads','Messages','Saved players'][tab]}</h1>${tab===0?B('Filters'+(n?' · '+n:''),'filters()','','SlidersHorizontal'):tab<3?B(tab===1?'Host lobby':'Create squad','createRoom()','primary','Plus'):''}</div>`
+ M.innerHTML+=sectionBar()
  if(tab===0){
  if(!current){M.innerHTML+=`<div class=panel><h2>You’re caught up</h2><p>${mode?'New players appear here when they register or fit your filters.':'Revisit passed players or edit your filters.'}</p><div class=wrap>${B('Clear filters','filter={};draw()')}${B('Revisit passes',"sync('reset')")}${B('View messages','go(3)')}</div></div>`}
  else card(current)
@@ -68,7 +73,7 @@ function gesture(){
  el.onpointercancel=()=>{x=null;el.style.transform=''}
  el.onpointerup=e=>{if(x==null)return;let dx=e.clientX-x,dy=e.clientY-y;el.onpointercancel();if(Math.abs(dx)>60)choose(dx>0?'like':'pass');else if(dy< -65)choose('invite')}
 }
-onkeydown=e=>{if(!D.open&&me&&!tab&&current&&!e.repeat&&['ArrowLeft','ArrowRight','ArrowUp'].includes(e.key)){e.preventDefault();choose(e.key==='ArrowLeft'?'pass':e.key==='ArrowRight'?'like':'invite')}}
+onkeydown=e=>{if(!section&&!D.open&&me&&!tab&&current&&!e.repeat&&['ArrowLeft','ArrowRight','ArrowUp'].includes(e.key)){e.preventDefault();choose(e.key==='ArrowLeft'?'pass':e.key==='ArrowRight'?'like':'invite')}}
 function undo(){state.passed.length?sync('undo'):toast('No passes to undo')}
 async function choose(a,j=current.id){
  if(!await sync(a,j))return
@@ -81,7 +86,7 @@ async function choose(a,j=current.id){
 function why(){modal('Match breakdown',Object.entries(compatibility(me,current)).map(([k,v])=>`<div class=scoreRow>${k} <em>+${v}</em></div>`).join('')+'<p>Shared games · '+(current.games.filter(g=>me.games.includes(g)).map(E).join(', ')||'None')+'</p>')}
 function more(j){
  let p=people[j]
- modal(E(p.name),extras(p)+`<p>${E(p.bio)}</p><p>${E(p.platform)} · ${E(p.skill)} · ${p.stars} endorsements</p>`+
+ modal(E(p.name),extras(p)+friendButton(p)+`<p>${E(p.bio)}</p><p>${E(p.platform)} · ${E(p.skill)} · ${p.stars} endorsements</p>`+
  (p.matched?state.votes.includes(j)?'<p>Endorsed</p>':B('Endorse teammate',`sync('vote','${j}');closeBox()`):B('Invite to play now',`choose('invite','${j}')`,'primary'))+
  B('Block player',`block('${j}')`)+B('Report and block',`block('${j}',true)`))
 }
@@ -140,7 +145,7 @@ function timing(r){
 function unread(k){return state.logs[k].slice(state.read[k]||0).filter(m=>m.id!==me.id).length}
 function alerts(){
  let rows=[]
- for(let p of Object.values(people))if(p.request)rows.push(`<section class=panel><div class=wrap>${avatar(p)}<b>${E(p.name)}</b></div><p>${p.invite?'Invited you to play now':'Wants to team up'} · ${score(p)}% match</p><div class=wrap>${B('Accept',`choose('like','${p.id}')`,'primary')}${B('Decline',`decline('${p.id}')`)}${B('Profile',`more('${p.id}')`)}</div></section>`)
+ for(let p of Object.values(people))if(p.asked&&!p.friend)rows.push(`<div class=sheet>${E(p.name)} wants to be friends. ${friendButton(p)}</div>`);for(let p of Object.values(people))if(p.request)rows.push(`<section class=panel><div class=wrap>${avatar(p)}<b>${E(p.name)}</b></div><p>${p.invite?'Invited you to play now':'Wants to team up'} · ${score(p)}% match</p><div class=wrap>${B('Accept',`choose('like','${p.id}')`,'primary')}${B('Decline',`decline('${p.id}')`)}${B('Profile',`more('${p.id}')`)}</div></section>`)
  for(let k in state.logs){
  let n=unread(k)
  if(n)rows.push(`<section class=panel><b>${E(people[k]?.name||state.rooms[k].title)}</b><p>${n} unread · ${E(state.logs[k].at(-1).text.slice(0,80))}</p>${B('Read chat',`openChat('${k}')`,'primary')}</section>`)

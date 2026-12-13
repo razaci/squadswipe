@@ -15,6 +15,6 @@ let tab=0,filter={},timer,chat='',mode=location.protocol.startsWith('http')&&!ne
 function toast(t){clearTimeout(timer);$('#toast').textContent=t;timer=setTimeout(()=>$('#toast').textContent='',2600)}
 function modal(title,body){D.innerHTML='<div class=row><h2>'+title+'</h2>'+B(I('X'),'closeBox()','bare')+'</div>'+body;D.showModal()}
 function closeBox(){D.close();chat=''}
-function go(n){closeBox();tab=n;draw()}
+function go(n){section="";closeBox();tab=n;draw()}
 </script>
 

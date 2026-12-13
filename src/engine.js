@@ -5,7 +5,7 @@ function mutual(db,id,j){return db.users[id].likes.includes(j)&&db.users[j].like
 function view(db,id){
  const u=db.users[id],people={},logs={},rooms={}
  for(const [j,v] of Object.entries(db.users))if(j!==id&&visible(db,id,j)&&(!v.p.hidden||mutual(db,id,j)||Object.values(db.rooms).some(r=>r.end>Date.now()&&r.members.includes(j)&&r.members.includes(id)))){
- people[j]={...v.p,id:j,online:!v.p.invisible&&Date.now()-v.seen<65000||!!v.bot,matched:mutual(db,id,j),request:v.likes.includes(id)&&!u.likes.includes(j)&&!u.passed.includes(j),invite:v.invites.includes(id)&&!u.passed.includes(j),stars:Object.values(db.users).filter(x=>x.votes.includes(j)).length}
+ const asked=!!v.friends?.includes(id),sent=!!u.friends?.includes(j);people[j]={asked,sent,friend:asked&&sent,...v.p,id:j,online:!v.p.invisible&&Date.now()-v.seen<65000||!!v.bot,matched:mutual(db,id,j),request:v.likes.includes(id)&&!u.likes.includes(j)&&!u.passed.includes(j),invite:v.invites.includes(id)&&!u.passed.includes(j),stars:Object.values(db.users).filter(x=>x.votes.includes(j)).length}
  if(people[j].matched)logs[j]=db.logs[pair(id,j)]||[]
  }
  for(const [k,r] of Object.entries(db.rooms))if(r.members.every(j=>visible(db,id,j))&&r.end>Date.now()){
@@ -28,6 +28,7 @@ function update(db,id,{a,j,data}){
  if(Array.isArray(log)&&Number.isInteger(data)&&data>=0&&data<=log.length)(u.read??={})[j]=data
  return
  }
+ if(a==='instant')return instant(db,id,data)
  if(a==='profile'){u.p=valid(data);return}
  if(a==='undo'){u.passed.pop();return}
  if(a==='reset'){u.passed=[];return}
@@ -38,6 +39,7 @@ function update(db,id,{a,j,data}){
  db.rooms['r'+(++db.seq)]={start,title:data.title,game:data.game,size:data.size,members:[id],end:data.hours?start+data.hours*3600000:9e15,live:!!data.hours};return
  }
  if(r&&r.members.every(x=>visible(db,id,x))&&r.end>Date.now()){
+ if(a==='join'&&r.instant&&r.members.some(x=>db.users[x].p.platform!==u.p.platform||db.users[x].p.region!==u.p.region))throw Error('Only matching regions and platforms can join this instant squad.')
  if(a==='join'&&r.members.length<r.size&&!r.members.includes(id)){r.members.push(id);return}
  if(a==='leave'&&r.members.includes(id)){r.members=r.members.filter(x=>x!==id);if(!r.members.length)delete db.rooms[j];return}
  }
@@ -48,6 +50,10 @@ function update(db,id,{a,j,data}){
  switch(a){
  case 'like':case 'invite':add('likes');remove('passed');if(a==='invite')add('invites');break
  case 'pass':add('passed');break
+ case 'friend':
+ if(!mutual(db,id,j))throw Error('Only matches can be friends.')
+ u.friends??=[];if(u.friends.includes(j)){remove('friends');v.friends=(v.friends||[]).filter(x=>x!==id)}else add('friends')
+ break
  case 'save':u.saved.includes(j)?remove('saved'):add('saved');break
  case 'vote':if(mutual(db,id,j))add('votes');break
  case 'report':db.reports.push({id,j,data:String(data).slice(0,500),time:Date.now()})
@@ -71,5 +77,19 @@ function compatibility(a,b){
 }
 function rating(a,b){return Object.values(compatibility(a,b)).reduce((a,b)=>a+b,0)}
 
+
+function instant(db,id,data){
+ const p=db.users[id].p,now=Date.now()
+ if(!p.games.includes(data.game)||![2,3,4,5,6,8].includes(data.size)||![1,2,3,4].includes(data.hours))throw Error('Check lobby settings')
+ const start=data.start||now
+ if(!Number.isSafeInteger(start)||start<now-60000||start>now+86400000)throw Error('Check the start time.')
+ let options=Object.entries(db.rooms).filter(([,r])=>r.instant&&r.game===data.game&&r.size===data.size&&r.end>now+60000&&Math.abs(r.start-start)<1800000&&r.members.every(j=>visible(db,id,j)&&p.platform===db.users[j].p.platform&&p.region===db.users[j].p.region))
+ if(options.some(([,r])=>r.members.includes(id)))throw Error('Already in a matching lobby.')
+ const fit=r=>r.members.reduce((sum,j)=>sum+rating(p,db.users[j].p),0)/r.members.length
+ const found=options.filter(([,r])=>r.members.length<r.size).sort(([,x],[,y])=>fit(y)-fit(x))[0]
+ if(found){found[1].members.push(id);return}
+ if(Object.values(db.rooms).filter(r=>r.instant&&r.end>now&&r.members.includes(id)).length>=3)throw Error('Please leave an existing instant group first.')
+ db.rooms['r'+(++db.seq)]={instant:true,live:true,title:'Instant squad · '+p.region+' · '+p.platform,game:data.game,start,end:start+data.hours*3600000,size:data.size,members:[id]}
+}
 
 export {account,valid,update,view}

@@ -62,3 +62,41 @@ async function uploadBanner(el){
 function personalize(f){
  return {theme:f.get('theme'),banner,playing:f.get('playing'),status:f.get('status'),vibe:f.get('vibe'),handles:Object.fromEntries(['Steam','Xbox','Discord','Twitch'].map(k=>[k,f.get(k)]))}
 }
+
+let section='',radarGame='',tonight=false
+function sectionBar(){
+ const options=[['Radar','Squad Radar','Target'],['Friends','Friends','Users'],]
+ return '<div class=clubBar>'+options.map(([k,t,i])=>B(t,`hub('${k}')`,section===k?'active':'',i)).join('')+'</div>'
+}
+function hub(k){closeBox();section=section===k?'':k;draw()}
+function tonightRange(start,end){
+ const d=new Date(),lo=d.setHours(17,0,0,0),hi=d.setHours(26,0,0,0)
+ return start<hi&&end>Math.max(Date.now(),lo)
+}
+function personnel(list){
+ return list.map(p=>`<section class=sheet><div class=row><div class=flexline>${avatar(p)}<div><b>${E(p.name)}</b><br><small>${E(presence(p))} · ${score(p)}%</small></div></div><div class=wrap>${p.matched?B('Chat',`openChat('${p.id}')`,'primary mini'):''}${B('Profile',`more('${p.id}')`,'mini')}</div></div></section>`).join('')||'<p class=minor>No players here yet.</p>'
+}
+function friendButton(p){return p.matched?B(p.friend?'Remove friend':p.asked?'Accept friend request':p.sent?'Cancel friend request':'Add friend',`changeFriend('${p.id}')`):''}
+async function changeFriend(id){if(await sync('friend',id)){closeBox();toast(people[id].friend?'Added to friends':people[id].sent?'Request sent':'Removed')}}
+function friends(list){
+ return `<h1>Friends</h1><p class=mut>Add a friend from a mutual match’s profile.</p><div class=label>Requests</div>${personnel(list.filter(p=>p.asked&&!p.friend))}<div class=label>Your friends</div>${personnel(list.filter(p=>p.friend))}<div class=label>Other matches</div>${personnel(list.filter(p=>p.matched&&!p.friend&&!p.asked))}`
+}
+function radar(list){
+ const rooms=Object.entries(state.rooms).filter(([,r])=>r.live&&r.members.length<r.size&&(tonight?tonightRange(r.start,r.end):r.start<=Date.now()))
+ const looking=list.filter(p=>p.status==='Looking for squad'&&(tonight?(p.times.includes('Evenings')||p.times.includes('Late nights')):p.online))
+ const stats=games.map((g,i)=>({g,i,n:looking.filter(p=>p.games.includes(g)).length,l:rooms.filter(([,r])=>r.game===g).length})).filter(x=>x.n+x.l||me.games.includes(x.g)).sort((a,b)=>b.l+b.n-a.l-a.n)
+ return `<div class=row><h1>Squad Radar</h1>${B('Instant squad','quick()','primary','Zap')}</div>
+ <div class=clubBar>${B('Right now','tonight=false;draw()',tonight?'':'active')}${B('Play tonight','tonight=true;draw()',tonight?'active':'')}${radarGame?B('All games',"radarGame='';draw()"):''}</div>
+ <p class=mut>${tonight?'Evening or late-night players and open sessions between 5 PM and 2 AM local time.':'Online players looking for a squad and open lobbies in progress.'}</p>
+ ${!radarGame?`<div class="split radar">${stats.map(x=>`<button class=sheet onclick="radarGame=games[${x.i}];draw()">${cover(x.g)}<span>${x.n} looking<br>${x.l} lobbies</span></button>`).join('')}</div>`:`<h2>${E(radarGame)}</h2>${personnel(looking.filter(p=>p.games.includes(radarGame)))}${rooms.filter(([,r])=>r.game===radarGame).map(([k,r])=>`<div class=sheet><b>${E(r.title)}</b> ${timing(r)}<p>${r.members.length} / ${r.size} players</p>${r.members.includes(me.id)?B('Group chat',`openChat('${k}')`):act('Join','join',k,'primary')}</div>`).join('')||'<p>No open lobbies.</p>'}`}`
+}
+function quick(){
+ const t=new Date();t.setHours(20,0,0,0)
+ const stamp=tonight&&+t>Date.now()?new Date(+t-t.getTimezoneOffset()*60000).toISOString().slice(0,16):''
+ modal('Instant squad',`<p>Join the best matching instant group for your region, platform, game and team size within 30 minutes of your start. If none fits, open a public lobby for others to join.</p><form>${select('Game','game',me.games,radarGame)}${select('Players','size',[2,3,4,5,6,8],4)}${select('Hours for a new lobby','hours',[1,2,3,4],2)}<label>Start within 24 hours or leave blank for now<input type=datetime-local name=start value="${stamp}"></label><button class=primary>Find my squad</button></form>`)
+ submit(async f=>{
+ const ok=await sync('instant',undefined,{game:f.get('game'),size:+f.get('size'),hours:+f.get('hours'),start:f.get('start')?new Date(f.get('start')).getTime():0})
+ if(ok){go(1);toast('Your instant squad is in Play Now')}
+ return ok
+ })
+}

@@ -37,3 +37,29 @@ test('moderation is not available to ordinary players',async()=>{
  assert.ok((await call('a','moderate','u'+'b'.repeat(36),'ban')).error)
  assert.equal((await call('a')).admin,undefined)
 })
+
+import {account,update,view,valid} from './src/engine.js'
+function testDB(){
+ const users={}
+ for(const id of ['u1','u2','u3'])users[id]=account(valid({...p,name:id}))
+ return {users,seq:0,rooms:{},logs:{},reports:[]}
+}
+test('instant groups honor player consent, capacity and blocked members',()=>{
+ const db=testDB(),data={game:'Raft',size:2,hours:2}
+ update(db,'u1',{a:'instant',data})
+ update(db,'u2',{a:'instant',data})
+ assert.deepEqual(db.rooms.r1.members,['u1','u2'])
+ update(db,'u3',{a:'instant',data})
+ assert.deepEqual(db.rooms.r2.members,['u3'])
+ update(db,'u2',{a:'block',j:'u1'})
+ assert.deepEqual(view(db,'u2').rooms.r1,undefined)
+})
+test('only mutual matches can become friends',()=>{
+ const db=testDB()
+ assert.throws(()=>update(db,'u1',{a:'friend',j:'u2'}))
+ for(const a of ['like','friend'])for(const [id,j] of [['u1','u2'],['u2','u1']])update(db,id,{a,j})
+ assert(view(db,'u2').people.u1.friend)
+ update(db,'u2',{a:'friend',j:'u1'})
+ assert(!view(db,'u1').people.u2.friend)
+})
+
