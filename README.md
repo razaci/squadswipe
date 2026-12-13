@@ -25,6 +25,6 @@ The [live beta](https://squadswipe.pages.dev/) runs on Cloudflare Pages and Supa
 <details>
 <summary>For developers</summary>
 
-The [production branch](https://github.com/razaci/sqaudswipe/tree/codex/cloudflare-beta) contains the app, API, and database setup. The main branch contains a standalone demo with simulated players and browser-local storage.
+The [production branch](https://github.com/razaci/squadswipe/tree/codex/cloudflare-beta) contains the app, API, and database setup. The main branch contains a standalone demo with simulated players and browser-local storage.
 
 </details>
