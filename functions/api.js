@@ -12,7 +12,7 @@ export async function onRequestPost({request,env}){
  const cookie=(token='',seconds=0)=>headers.set('Set-Cookie','__Host-squad='+token+'; Max-Age='+seconds+'; Path=/; Secure; HttpOnly; SameSite=Strict')
  try{
  const raw=await request.text()
- if(raw.length>62000)return fail('Request too large.')
+ if(raw.length>90000)return fail('Request too large.')
  const body=JSON.parse(raw),{a,data,j,login,password}=body
  if(j!==undefined&&(typeof j!=='string'||!/^([ur])[a-f0-9]+$/.test(j)))return fail('Invalid player or room.')
  let token=request.headers.get('Cookie')?.match(/(?:^|; )__Host-squad=([^;]+)/)?.[1]

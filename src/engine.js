@@ -17,7 +17,7 @@ function valid(p){
  if(!p||!/^[-a-zA-Z0-9_]{2,20}$/.test(p.name)||typeof p.bio!='string'||p.bio.length>180||![0,1,2,3].includes(p.pic)||!['games','styles','times'].every(k=>Array.isArray(p[k])&&p[k].length&&p[k].every(t=>typeof t=='string'&&t.length<40&&t.length))||!['platform','region','skill','mic'].every(k=>typeof p[k]=='string'&&p[k].length<40))throw Error('Check your profile fields.')
  if(p.photo&&!(typeof p.photo==='string'&&p.photo.length<46000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.photo)))throw Error('Invalid image')
  if(p.games.length>8)throw Error('Select up to eight games.')
- p.hidden=!!p.hidden;p.invisible=!!p.invisible;return Object.fromEntries(['hidden','invisible','photo','name','bio','pic','games','styles','times','platform','region','skill','mic'].map(k=>[k,p[k]]))
+ p.hidden=!!p.hidden;p.invisible=!!p.invisible;return Object.assign(decorate(p),Object.fromEntries(['hidden','invisible','photo','name','bio','pic','games','styles','times','platform','region','skill','mic'].map(k=>[k,p[k]])))
 }
 function update(db,id,{a,j,data}){
  const u=db.users[id],v=db.users[j],r=db.rooms[j],add=k=>{if(!u[k].includes(j))u[k].push(j)},remove=k=>u[k]=u[k].filter(x=>x!==j)
@@ -55,5 +55,21 @@ function update(db,id,{a,j,data}){
  default:throw Error('Action unavailable')
  }
 }
+
+const moods=['Online','Looking for squad','In game','Away'],themes=['Aurora','Solar flare','Deep sea','Starlight'],vibes=['Laid-back','Focused','Talkative','Quiet','Patient','Goofy']
+function decorate(p){
+ const extra={status:moods.includes(p.status)?p.status:'Online',theme:themes.includes(p.theme)?p.theme:themes[0],playing:p.games.includes(p.playing)?p.playing:'',vibe:vibes.includes(p.vibe)?p.vibe:vibes[0],frame:0}
+ if(typeof p.banner==='string'&&p.banner.length<30000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.banner))extra.banner=p.banner
+ if([1,2,3].includes(p.frame))extra.frame=p.frame
+ const handles={}
+ for(const k of ['Steam','Xbox','Twitch','Discord'])if(typeof p.handles?.[k]==='string'&&/^[a-zA-Z0-9_ .#-]{2,32}$/.test(p.handles[k]))handles[k]=p.handles[k]
+ return {...extra,handles}
+}
+function compatibility(a,b){
+ const same=k=>a[k]===b[k],shared=k=>b[k].filter(x=>a[k].includes(x)).length/Math.max(a[k].length,b[k].length)
+ return {'Games':Math.round(shared('games')*30),'Schedule':Math.round(shared('times')*20),'Play style':Math.round(shared('styles')*15),'Platform':same('platform')?10:0,'Skill':same('skill')?8:0,'Region':same('region')?5:0,'Mic':same('mic')?5:0,'Personality':a.vibe&&same('vibe')?7:0}
+}
+function rating(a,b){return Object.values(compatibility(a,b)).reduce((a,b)=>a+b,0)}
+
 
 export {account,valid,update,view}

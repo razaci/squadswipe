@@ -1,5 +1,5 @@
 
-let photo='';const seed={name:'PixelRush',pic:3,games:games.slice(0,4),styles:[styles[0],styles[2]],times:times.slice(0,2),platform:'PC',region:'NA West',mic:'Mic on',skill:'Intermediate',bio:'Always up for a good game.'}
+let photo='';const seed={vibe:'Laid-back',status:'Looking for squad',name:'PixelRush',pic:3,games:games.slice(0,4),styles:[styles[0],styles[2]],times:times.slice(0,2),platform:'PC',region:'NA West',mic:'Mic on',skill:'Intermediate',bio:'Always up for a good game.'}
 function demo(){
  let db={users:{self:account(seed)},rooms:{},logs:{},seq:0,reports:[]}
  ;['NightFox','Ember','Echo_07','Tempo','PixelNova','Drift'].forEach((name,i)=>{
@@ -28,7 +28,7 @@ async function sync(a,j,data,extra={}){
  }catch(e){if(D.open){let err=D.querySelector('.err')||D.appendChild(document.createElement('p'));err.className='err';err.style.color='salmon';err.textContent=e.message;D.scrollTop=D.scrollHeight}else toast(e.message);return false}finally{busy=false}
 }
 const overlap=(p,k)=>p[k].filter(x=>me[k].includes(x)).length/Math.min(me[k].length,p[k].length)
-function score(p){return Math.round(30*overlap(p,'games')+20*overlap(p,'times')+15*overlap(p,'styles')+['skill','platform','region','mic'].reduce((s,k)=>s+(me[k]===p[k]?[10,10,5,5][['skill','platform','region','mic'].indexOf(k)]:0),0)-Math.min(5,Math.abs(p.games.length-me.games.length)*4))}
+function score(p){return rating(me,p)}
 const act=(t,a,id,c='',i='')=>B(t,`sync('${a}','${id}')`,c,i)
 function draw(){
  $('header').innerHTML=`<div class=brand><i>${I('Gamepad2')}</i>Squad<em>Swipe</em></div><nav>${tabs.map((t,i)=>B(t,'go('+i+')',tab===i?'on':'',['Compass','Zap','Users','MessageCircle','Bookmark'][i])).join('')}</nav><div class=wrap>${me?B(avatar(me)+'<span class=profileName>'+E(me.name)+'</span>'+I('ChevronDown'),'profile()','bare')+bell():''}</div>`
@@ -53,9 +53,9 @@ function draw(){
 }
 function card(p){
  let saved=state.saved.includes(p.id)
- M.innerHTML+=`<article><div class=hero>${avatar(p,'portrait')}<span class="status ${p.online?'':'offline'}">${p.online?'Online now':'Offline'}</span><div class=identity><h2>${E(p.name)}</h2><div class=wrap>${I('MapPin')} ${E(p.region)} &nbsp; ${I('Monitor')} ${E(p.platform)} &nbsp; ${I('Mic')} ${E(p.mic)}</div></div></div>
+ M.innerHTML+=`<article><div class=hero>${avatar(p,'portrait')}<span class="status ${p.online?'':'offline'}">${E(presence(p))}</span><div class=identity><h2>${E(p.name)}</h2><div class=wrap>${I('MapPin')} ${E(p.region)} &nbsp; ${I('Monitor')} ${E(p.platform)} &nbsp; ${I('Mic')} ${E(p.mic)}</div></div></div>
  <div class=info><div class=row>${B(score(p)+'% match','why()','match','Sparkles')}${B(I('Ellipsis'),`more('${p.id}')`,'bare')}</div><p>${E(p.bio)}</p>
- <div class=label>Favorite games</div><div class=wrap>${p.games.map(game).join('')}</div>
+ <div class=label>Favorite games</div><div class=wrap>${p.games.map(cover).join('')}</div>
  <div class=label>Play style</div><div class=wrap>${p.styles.map(t=>'<span class=tag>'+I(['Coffee','Trophy','Users','Sprout','Target','Smile'][styles.indexOf(t)]||'Gamepad2')+E(t)+'</span>').join('')}</div>
  <div class="wrap schedule">${I('Clock')} ${p.times.map(E).join(' & ')} ${p.invite?'<em>Invited you!</em>':''}</div></div></article>
  <div class=actions><button title="Undo last pass" class=round onclick="undo()">${I('Undo2')}</button>${B('Pass',"choose('pass')",'pass','X')}<button class="round ${saved?'selected':''}" title="${saved?'Unsave':'Save'} player" onclick="sync('save','${p.id}')">${I('Bookmark')}</button>${B('Team up',"choose('like')",'primary','Gamepad2')}</div>
@@ -78,12 +78,10 @@ async function choose(a,j=current.id){
  if(p.matched)modal('Squad up!',`<center>${avatar(me)} ${avatar(p)}<h2>You matched with ${E(p.name)}</h2></center>`+B('Send a message',`openChat('${j}')`,'primary','MessageCircle')+B('Keep exploring','go(0)'))
  else toast(a==='like'?'Team request sent':'Play invite sent')
 }
-function why(){modal('Match breakdown','<p>Shared games, availability and play style count for 65 points. Skill, platform, region and mic count for 35. Different library sizes cost up to 5 points.</p><p>Shared games · '+current.games.filter(g=>me.games.includes(g)).map(E).join(', ')+'</p><p>Skill · '+E(current.skill)+'</p>')}
-
-
+function why(){modal('Match breakdown',Object.entries(compatibility(me,current)).map(([k,v])=>`<div class=scoreRow>${k} <em>+${v}</em></div>`).join('')+'<p>Shared games · '+(current.games.filter(g=>me.games.includes(g)).map(E).join(', ')||'None')+'</p>')}
 function more(j){
  let p=people[j]
- modal(E(p.name),`<p>${E(p.bio)}</p><p>${E(p.platform)} · ${E(p.skill)} · ${p.stars} endorsements</p><div class=wrap>${p.games.map(game).join('')}</div>`+
+ modal(E(p.name),extras(p)+`<p>${E(p.bio)}</p><p>${E(p.platform)} · ${E(p.skill)} · ${p.stars} endorsements</p>`+
  (p.matched?state.votes.includes(j)?'<p>Endorsed</p>':B('Endorse teammate',`sync('vote','${j}');closeBox()`):B('Invite to play now',`choose('invite','${j}')`,'primary'))+
  B('Block player',`block('${j}')`)+B('Report and block',`block('${j}',true)`))
 }
@@ -110,10 +108,10 @@ function createRoom(){
 }
 const credentials='<label>Email<input type=email name=login required autocomplete=username></label><label>Password<input name=password type=password minlength=8 required></label>'
 function profile(register=false){
- let p=me||seed;photo=p.photo||''
- modal(register?'Create account':'Gaming profile',`<form>${register?credentials:''}<label>Display name<input name=name required pattern="[A-Za-z0-9_\\-]{2,20}" value="${register?'':E(p.name)}"></label><label>Custom picture</label><small>Your picture and gaming profile are visible to other players.</small><div class=upload><span id=preview>${avatar(p)}</span><input type=file accept="image/jpeg,image/png,image/webp" onchange="upload(this)"></div><small>Choose a preset below to replace your picture.</small><div class=wrap>${[0,1,2,3].map(pic=>`<label><input type=radio onchange='preset(this)' onclick='preset(this)' name=pic value=${pic} ${pic===p.pic?'checked':''}> ${avatar({pic})}</label>`).join('')}</div><label>About you<textarea name=bio maxlength=180>${E(p.bio)}</textarea></label>${groups.map(([t,k,v],i)=>i>2?select(t,k,v,p[k]):`<div class=label>${t} · pick at least one</div>${i===0?'<input type=search placeholder="Find a game · up to 8" oninput="searchGames(this)"><div class="library wrap">':'<div class=wrap>'}${v.map(x=>`<label class=tag><input type=checkbox name=${k} value="${x}" ${p[k].includes(x)?'checked':''}>${x}</label>`).join('')}</div>`).join('')}<label><input type=checkbox name=hidden ${p.hidden?'checked':''}> Hide from discovery</label><small>Matches and players in shared groups can still see you.</small><label><input type=checkbox name=invisible ${p.invisible?'checked':''}> Hide online status</label><label><input type=checkbox required ${register||!me?'':'checked'}> I’m 18 or older</label><button class=primary>${register?'Create account':'Save profile'}</button></form>`+(!register?'<div class="wrap settings">'+B('Preferences','preferences()')+B('Privacy & account','accountSettings()')+(state?.admin?B('Moderate','moderation()'):'')+'</div>':'')+(mode&&me&&!register?B('Sign out',"sync('logout')"):''))
+ let p=me||seed;banner=p.banner||'';photo=p.photo||''
+ modal(register?'Create account':'Gaming profile',`<form>${register?credentials:''}<label>Display name<input name=name required pattern="[A-Za-z0-9_\\-]{2,20}" value="${register?'':E(p.name)}"></label><label>Custom picture</label><small>Your picture and gaming profile are visible to other players.</small><div class=upload><span id=preview>${avatar(p)}</span><input type=file accept="image/jpeg,image/png,image/webp" onchange="upload(this)"></div><small>Choose a preset below to replace your picture.</small><div class=wrap>${[0,1,2,3].map(pic=>`<label><input type=radio onchange='preset(this)' onclick='preset(this)' name=pic value=${pic} ${pic===p.pic?'checked':''}> ${avatar({pic})}</label>`).join('')}</div>${customize(p)}<label>About you<textarea name=bio maxlength=180>${E(p.bio)}</textarea></label>${groups.map(([t,k,v],i)=>i>2?select(t,k,v,p[k]):`<div class=label>${t} · pick at least one</div>${i===0?'<input type=search placeholder="Find a game · up to 8" oninput="searchGames(this)"><div class="library wrap">':'<div class=wrap>'}${v.map(x=>`<label class=tag><input type=checkbox name=${k} value="${x}" ${p[k].includes(x)?'checked':''}>${x}</label>`).join('')}</div>`).join('')}<label><input type=checkbox name=hidden ${p.hidden?'checked':''}> Hide from discovery</label><small>Matches and players in shared groups can still see you.</small><label><input type=checkbox name=invisible ${p.invisible?'checked':''}> Hide online status</label><label><input type=checkbox required ${register||!me?'':'checked'}> I’m 18 or older</label><button class=primary>${register?'Create account':'Save profile'}</button></form>`+(!register?'<div class="wrap settings">'+B('Preferences','preferences()')+B('Privacy & account','accountSettings()')+(state?.admin?B('Moderate','moderation()'):'')+'</div>':'')+(mode&&me&&!register?B('Sign out',"sync('logout')"):''))
  submit(f=>{
- let data={hidden:f.has('hidden'),invisible:f.has('invisible'),photo,name:f.get('name'),bio:f.get('bio'),pic:+f.get('pic')}
+ let data={...personalize(f),hidden:f.has('hidden'),invisible:f.has('invisible'),photo,name:f.get('name'),bio:f.get('bio'),pic:+f.get('pic')}
  groups.forEach(([,k],i)=>data[k]=i<3?f.getAll(k):f.get(k))
  return sync(register?'register':'profile',undefined,data,register?Object.fromEntries(['login','password'].map(k=>[k,f.get(k)])):{})
  })
