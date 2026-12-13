@@ -46,7 +46,7 @@ function extras(p){
  return scene(p)+identityLine(p)+badges(p)+`<div class=wrap>${p.games.map(cover).join('')}</div><p>${E(p.times.join(' · '))} · ${E(p.region)}</p><div class=wrap>${handles.join(' ')}</div>`
 }
 function customize(p){
- return `<details class=sheet><summary>Customize profile & gaming links</summary><div id=scenePreview>${scene(p)}</div>${select('Profile background','theme',themes,p.theme)}<label>Custom banner<input type=file accept="image/jpeg,image/png,image/webp" onchange="uploadBanner(this)"></label>${B('Use theme instead',"banner='';document.getElementById('scenePreview').innerHTML=''","mini")}<label>Status message<input name=headline maxlength=75 value="${E(p.headline||'')}"></label><label>Proudest achievement<input name=achievement maxlength=90 value="${E(p.achievement||'')}"></label>${select('Looking for','goal',goalsList,p.goal)}${select('Communication','comms',commsList,p.comms)}${select('Platform preference','cross',crossList,p.cross)}<label><input type=checkbox name=zone ${Number.isInteger(p.zone)?'checked':''}> Share UTC offset for scheduling</label>${select('Personality','vibe',vibes,p.vibe)}${select('Status','status',moods,p.status)}${select('Playing now','playing',['',...games],p.playing)}<small>Pick a favorite game or leave blank. Your gaming handles are public to players who see your profile. Links are self-reported.</small>${['Steam','Xbox','Discord','Twitch'].map(k=>`<label>${k==='Steam'?'Steam custom profile name':k}<input name="${k}" maxlength=32 pattern="[a-zA-Z0-9_ .#\\-]{2,32}" value="${E(p.handles?.[k]||'')}"></label>`).join('')}</details>`
+ return `<details class=sheet><summary>Customize profile & gaming links</summary><div id=scenePreview>${scene(p)}</div>${select('Profile background','theme',themes,p.theme)}<label>Custom banner<input type=file accept="image/jpeg,image/png,image/webp" onchange="uploadBanner(this)"></label>${B('Use theme instead',"banner='';document.getElementById('scenePreview').innerHTML=''","mini")}<label>Status message<input name=headline maxlength=75 value="${E(p.headline||'')}"></label><label>Proudest achievement<input name=achievement maxlength=90 value="${E(p.achievement||'')}"></label>${select('Looking for','goal',goalsList,p.goal)}${select('Communication','comms',commsList,p.comms)}${select('Platform preference','cross',crossList,p.cross)}<label><input type=checkbox name=zone ${Number.isInteger(p.zone)?'checked':''}> Share UTC offset for scheduling</label>${select('Personality','vibe',vibes,p.vibe)}${select('Status','status',moods,p.status)}${select('Playing now','playing',['',...games],p.playing)}<small>Pick a favorite game or leave blank. Your gaming handles are public to players who see your profile. Links are self-reported.</small>${['Steam','Xbox','Discord','Twitch','PlayStation'].map(k=>`<label>${k==='Steam'?'Steam custom profile name':k}<input name="${k}" maxlength=32 pattern="[a-zA-Z0-9_ .#\\-]{2,32}" value="${E(p.handles?.[k]||'')}"></label>`).join('')}</details>`
 }
 async function uploadBanner(el){
  const file=el.files[0];if(!file)return
@@ -60,12 +60,12 @@ async function uploadBanner(el){
  }catch{alert('Choose a smaller JPG, PNG or WebP.')}finally{btn.disabled=false}
 }
 function personalize(f){
- return {headline:f.get('headline'),achievement:f.get('achievement'),goal:f.get('goal'),cross:f.get('cross'),comms:f.get('comms'),zone:f.has('zone')?-new Date().getTimezoneOffset():null,theme:f.get('theme'),banner,playing:f.get('playing'),status:f.get('status'),vibe:f.get('vibe'),handles:Object.fromEntries(['Steam','Xbox','Discord','Twitch'].map(k=>[k,f.get(k)]))}
+ return {headline:f.get('headline'),achievement:f.get('achievement'),goal:f.get('goal'),cross:f.get('cross'),comms:f.get('comms'),zone:f.has('zone')?-new Date().getTimezoneOffset():null,theme:f.get('theme'),banner,playing:f.get('playing'),status:f.get('status'),vibe:f.get('vibe'),handles:Object.fromEntries(['Steam','Xbox','Discord','Twitch','PlayStation'].map(k=>[k,f.get(k)]))}
 }
 
 let section='',radarGame='',tonight=false
 function sectionBar(){
- const options=[['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users'],['Pulse','Activity','Sparkles'],['Party','Party Finder','Gamepad2']]
+ const options=[['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users'],['Pulse','Activity','Sparkles'],['Party','Party Finder','Gamepad2'],['Explore','Explore','Target']]
  return (state.news?'<section class=sheet>'+E(state.news)+'</section>':'')+'<div class=clubBar><a class=badge href=/arcade target=_blank rel=noopener>⚡ Arcade ↗</a>'+options.map(([k,t,i])=>B(t,`hub('${k}')`,section===k?'active':'',i)).join('')+'</div>'
 }
 function hub(k){closeBox();section=section===k?'':k;draw()}
@@ -117,16 +117,12 @@ function clubs(){
  return '<h1>Communities</h1><p>Join a group chat for one of your games. Members can see your profile and chat history.</p>'+me.games.map((g,i)=>{
  const room=entries.find(([,r])=>r.club&&r.game===g&&r.members.includes(me.id))
  return `<section class=panel><div class=row>${game(g)}${room?B('Chat · '+room[1].members.length,`openChat('${room[0]}')`,'primary')+act('Leave','leave',room[0]):B('Join',`sync('club',null,me.games[${i}])`,'primary')}</div></section>`
- }).join('')+'<h2>Events & tournaments</h2>'+B('Host an event','go(1);createRoom()','primary')+events.map(([k,r])=>`<section class=panel>${game(r.game)}<h2>${E(r.title)}</h2>${eventTools(k,r)}<p>${timing(r)} · ${r.members.length}/${r.size}</p>${r.members.includes(me.id)?B('Group chat',`openChat('${k}')`)+B('Calendar',`calendarFile('${k}')`):r.champion?'Finished':r.members.length<r.size?act('Join','join',k,'primary'):'Full'}</section>`).join('')
+ }).join('')+'<h2>Events & tournaments</h2>'+B('Host an event','go(1);createRoom()','primary')+events.map(([k,r])=>`<section class=panel>${game(r.game)}<h2>${E(r.title)}</h2>${eventTools(k,r)}<p>${timing(r)} · ${r.members.length}/${r.size}</p>${r.members.includes(me.id)?B('Group chat',`openChat('${k}')`)+B('Calendar',`calendarFile('${k}')`):r.champion?'Finished':r.rounds?'In progress':r.members.length<r.size?act('Join','join',k,'primary'):'Full'}</section>`).join('')
 }
 function eventTools(k,r){
  if(!r.kind)return ''
  const name=id=>id===me.id?'You':E(people[id]?.name||'Former player')
- return '<small>'+E(r.kind)+'</small>'+(r.champion?'<h3>Winner · '+name(r.champion)+'</h3>':r.kind==='Tournament'&&r.members[0]===me.id&&r.start<=Date.now()&&r.members.length>1?B('Record winner',`recordWinner('${k}')`):'')
-}
-function recordWinner(k){
- modal('Final result','<form><label>Select the winner<select name=winner>'+state.rooms[k].members.map(id=>`<option value="${id}">${id===me.id?'You':E(people[id].name)}</option>`).join('')+'</select></label><button class=primary>Confirm final result</button></form>')
- submit(f=>sync('winner',k,f.get('winner')))
+ return bracketView(r,name)+'<small>'+E(r.kind)+'</small>'+(r.champion?'<h3>Winner · '+name(r.champion)+'</h3>':r.kind==='Tournament'&&r.members[0]===me.id&&r.start<=Date.now()&&r.members.length>1?B('Score round',`scoreRound('${k}')`):'')
 }
 function callInvite(){
  if(confirm('Send a Jitsi Meet link in this chat? Anyone with the link can join. Calls open on Jitsi, which may ask the host to sign in.'))sync('msg',chat,'https://meet.jit.si/SquadSwipe-'+crypto.randomUUID())
@@ -184,7 +180,7 @@ function partyTools(k,r){
  return `<b>${tags}</b><details class=sheet><summary>Squad chemistry · ${team.filter(p=>r.ready?.[p.id]>Date.now()).length}/${team.length} ready</summary>${chemistry}${team.map((p,i)=>`<p>${E(p.name)} · ${!i?'Host':r.roles?.[p.id]?'Officer':'Member'} ${r.ready?.[p.id]>Date.now()?'✓':''} ${E(r.picks?.[p.id]||'')} ${host&&i&&r.clan?B('Toggle officer',`sync('officer','${k}','${p.id}')`):''}</p>`).join('')}<div class=wrap>${action('Ready · 10 min','ready')}${me.games.map((g,i)=>B('Vote '+E(g),`sync('pickGame','${k}',me.games[${i}])`)).join('')}${invite}${host&&r.live&&!r.private?action('Beacon · 15 min','beacon'):''}${host&&r.size<=8?action('Rematch','again')+action('Next week','weekly')+action('Save private squad','keep'):''}</div></details>`
 }
 function party(list){
- const open=Object.entries(state.rooms).filter(([,r])=>r.live&&r.members.length<r.size&&!r.champion).sort((a,b)=>(b[1].beacon||0)-(a[1].beacon||0))
+ const open=Object.entries(state.rooms).filter(([,r])=>r.live&&r.members.length<r.size&&!r.champion&&!r.rounds).sort((a,b)=>(b[1].beacon||0)-(a[1].beacon||0))
  const online=list.filter(p=>p.online)
  const picks=[...new Set(list.filter(p=>p.friend).flatMap(p=>p.games))].filter(g=>!me.games.includes(g))
  return '<h1>Party Finder</h1><div class=wrap>'+B('Host party','go(1);createRoom()','primary')+B('Squad Roulette','roulette()')+B('Instant squad','quick()')+'</div><section class=sheet><h2>Online by region</h2>'+regions.map(g=>E(g)+' · '+online.filter(p=>p.region===g).length).join(' / ')+'</section>'+open.map(([k,r])=>`<section class=panel>${game(r.game)}<h2>${E(r.title)}</h2>${timing(r)} · ${r.size-r.members.length} open ${partyTools(k,r)}${r.members.includes(me.id)?B('Chat',`openChat('${k}')`):act('Join','join',k,'primary')}</section>`).join('')+(picks.length?'<h2>Games your friends play</h2><div class=wrap>'+picks.map(cover).join('')+'</div>':'')
@@ -205,3 +201,19 @@ function commandCenter(){
 }
 async function saveControls(){if(await sync('command','settings',{news:$('#news').value,featured:D.querySelector('[name=featured]').value,pause:$('#pause').checked,feedOff:$('#feedOff').checked}))moderation()}
 async function giveAward(){if(await sync('command',$('#awardTo').value,$('#award').value))moderation()}
+function bracketView(r,name){
+ if(r.kind!=='Tournament')return ''
+ return '<details class=sheet><summary>Tournament bracket</summary>'+[r.members,...(r.rounds||[])].map((pool,n)=>'<h3>'+(pool.length===1?'Finalist':'Round '+(n+1))+'</h3>'+pool.map((id,i)=>i%2?'':'<p>'+name(id)+(pool[i+1]?' vs '+name(pool[i+1]):pool.length>1?' · Bye':'')+'</p>').join('')).join('')+'</details>'
+}
+function scoreRound(k){
+ const r=state.rooms[k],pool=r.rounds?.at(-1)||r.members
+ modal('Advance winners','<p>Submitting locks registration. If someone leaves, pairings reset.</p><form>'+pool.map((id,i)=>i%2?'':`<label>Match ${1+i/2}<select required name=pick><option value="">Select winner</option>${pool.slice(i,i+2).map(j=>`<option value="${j}" ${!pool[i+1]?'selected':''}>${j===me.id?'You':E(people[j].name)}</option>`).join('')}</select></label>`).join('')+'<button class=primary>Confirm results</button></form>')
+ submit(f=>sync('round',k,f.getAll('pick')))
+}
+function exploreGames(list){
+ const links=[['Free games','https://store.epicgames.com/en-US/free-games'],['Steam specials','https://store.steampowered.com/specials/'],['Gaming news','https://store.steampowered.com/news/'],['Live streams','https://www.twitch.tv/directory']]
+ const out=(text,url)=>`<a class=linkout rel=noreferrer target=_blank href="${E(url)}">${E(text)} ↗</a>`
+ const clans=Object.values(state.rooms).filter(r=>r.clan).map(r=>({r,n:r.members.reduce((sum,id)=>sum+(id===me.id?me:people[id]).weekly,0)})).sort((a,b)=>b.n-a.n)
+ const ranked=games.map((g,i)=>({g,i,count:list.filter(p=>p.games.includes(g)).length})).sort((a,b)=>b.count-a.count)
+ return '<h1>Explore</h1><div class=wrap>'+links.map(pair=>out(...pair)).join('')+'</div><h2>Weekly clan race</h2>'+(clans.map(({r,n},i)=>`<section class=sheet>${i+1} · ${r.logo} ${E(r.title)} · ${n} check-ins</section>`).join('')||B('Start a clan','go(2);createRoom()'))+'<h2>Game library</h2><p>Ranked by favorite games among visible players. Store and streaming links open externally.</p><div class=split>'+ranked.map(({g,i,count})=>`<div class=sheet>${cover(g)}<p>${E(g)} · ${count} players</p><div class=wrap>${B('Find players',`filter={games:games[${i}]};go(0)`)}${out('Steam','https://store.steampowered.com/search/?term='+encodeURIComponent(g))}${out('Twitch','https://www.twitch.tv/search?term='+encodeURIComponent(g))}</div></div>`).join('')+'</div>'
+}

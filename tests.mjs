@@ -118,3 +118,13 @@ test('production endpoint accepts posts, reactions and authorized owner controls
  assert.equal((await call('c','command','settings',{news:'Welcome'})).news,'Welcome')
  assert.equal((await call('a')).news,'Welcome')
 })
+test('odd tournament bracket preserves byes and checks each matchup',()=>{
+ const db=testDB()
+ update(db,'u1',{a:'create',data:{game:'Raft',title:'Bracket',kind:'Tournament',hours:2,size:4}})
+ for(const id of ['u2','u3'])update(db,id,{a:'join',j:'r1'})
+ const round=data=>update(db,'u1',{a:'round',j:'r1',data})
+ assert.throws(()=>round(['u1','u2']))
+ round(['u2','u3'])
+ round(['u3'])
+ assert.equal(db.rooms.r1.champion,'u3')
+})

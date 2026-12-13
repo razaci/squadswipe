@@ -50,12 +50,19 @@ function update(db,id,{a,j,data}){
  db.rooms['r'+(++db.seq)]={private:data.type==='Private',clan:data.type==='Clan',logo:['⚡','🐺','🔥','🌙'].includes(data.logo)?data.logo:'⚡',kind:data.hours&&['Tournament','Event'].includes(data.kind)?data.kind:'',start,title:data.title,game:data.game,size:data.size,members:[id],end:data.hours?start+data.hours*3600000:9e15,live:!!data.hours};return
  }
  if(r&&r.members.every(x=>visible(db,id,x))&&r.end>Date.now()){
- if(a==='winner'&&r.kind==='Tournament'&&r.members[0]===id&&r.start<=Date.now()&&r.members.length>1&&!r.champion&&r.members.includes(data)){r.champion=data;return}
+ if(a==='round'&&r.kind==='Tournament'&&r.members[0]===id&&r.start<=Date.now()&&r.members.length>=2&&!r.champion){
+ const pool=r.rounds?.at(-1)||r.members
+ if(!Array.isArray(data)||data.length!==Math.ceil(pool.length/2)||!data.every((x,i)=>pool.slice(2*i,2*i+2).includes(x)))throw Error('Check bracket winners.')
+ ;(r.rounds??=[]).push(data)
+ if(data.length===1)r.champion=data[0]
+ return
+ }
+ if(a==='winner'&&!r.rounds&&r.kind==='Tournament'&&r.members[0]===id&&r.start<=Date.now()&&r.members.length>1&&!r.champion&&r.members.includes(data)){r.champion=data;return}
  if(a==='join'&&r.private&&!r.invited?.includes(id))throw Error('Only invited players can join.')
- if(a==='join'&&r.champion)throw Error('Tournament finished.')
+ if(a==='join'&&(r.champion||r.rounds))throw Error('Tournament finished.')
  if(a==='join'&&r.instant&&r.members.some(x=>db.users[x].p.platform!==u.p.platform||db.users[x].p.region!==u.p.region))throw Error('Only matching regions and platforms can join this instant squad.')
  if(a==='join'&&r.members.length<r.size&&!r.members.includes(id)){r.members.push(id);return}
- if(a==='leave'&&r.members.includes(id)){for(const key of ['roles','ready','picks'])if(r[key])delete r[key][id];r.invited=r.invited?.filter(x=>x!==id);r.members=r.members.filter(x=>x!==id);if(!r.members.length)delete db.rooms[j];return}
+ if(a==='leave'&&r.members.includes(id)){delete r.rounds;for(const key of ['roles','ready','picks'])if(r[key])delete r[key][id];r.invited=r.invited?.filter(x=>x!==id);r.members=r.members.filter(x=>x!==id);if(!r.members.length)delete db.rooms[j];return}
  }
  if(a==='msg'&&data?.trim?.()&&typeof data==='string'&&data.trim()&&data.length<=600&&((r&&view(db,id).rooms[j]&&r.members.includes(id))||(v&&visible(db,id,j)&&mutual(db,id,j)))){
  const log=db.logs[r?j:pair(id,j)]??=[];if(log.slice(-3).some(m=>m.id===id&&m.text===data&&Date.now()-m.time<10000))throw Error('Please avoid duplicate messages.');log.push({id,text:data,time:Date.now()});if(v?.bot)log.push({id:j,text:'[Demo] Sounds good! Want to queue up?'});return
@@ -85,7 +92,7 @@ function decorate(p){
  if(typeof p.banner==='string'&&p.banner.length<30000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.banner))extra.banner=p.banner
  if([1,2,3].includes(p.frame))extra.frame=p.frame
  const handles={}
- for(const k of ['Steam','Xbox','Twitch','Discord'])if(typeof p.handles?.[k]==='string'&&/^[a-zA-Z0-9_ .#-]{2,32}$/.test(p.handles[k]))handles[k]=p.handles[k]
+ for(const k of ['Steam','Xbox','Twitch','Discord','PlayStation'])if(typeof p.handles?.[k]==='string'&&/^[a-zA-Z0-9_ .#-]{2,32}$/.test(p.handles[k]))handles[k]=p.handles[k]
  return {...extra,handles}
 }
 function compatibility(a,b){

@@ -20,6 +20,7 @@ async function sync(a,j,data,extra={}){
  if(!next){section='';disconnectFeed();filter={};tab=0;state=me=null;closeBox();loginPage();return true}
  let change=JSON.stringify(next)!==JSON.stringify(state)
  if(!a&&state&&change&&Object.keys(next.logs).some(k=>!state.logs[k]||next.logs[k].length>state.logs[k].length))notifyPlayer()
+ if(!a&&me&&people){const friend=Object.values(next.people).find(p=>p.friend&&p.online&&people[p.id]&&!people[p.id].online);if(friend)toast(E(friend.name)+' is online')}
  state=next;me=next.me;people=next.people;connectFeed();openShared()
  if(change||a||tab===1)draw()
  if(change&&D.open&&$('#inbox'))inbox()
@@ -34,7 +35,7 @@ function draw(){
  $('header').innerHTML=`<div class=brand><i>${I('Gamepad2')}</i>Squad<em>Swipe</em></div><nav>${tabs.map((t,i)=>B(t,'go('+i+')',tab===i?'on':'',['Compass','Zap','Users','MessageCircle','Bookmark'][i])).join('')}</nav><div class="wrap frame${me.frame||0}">${me?B(avatar(me)+'<span class=profileName>'+E(me.name)+'</span>'+I('ChevronDown'),'profile()','bare')+bell():''}</div>`
  const list=Object.values(people).sort((a,b)=>Number(b.invite)-Number(a.invite)||score(b)-score(a))
  if(section){
- M.innerHTML=sectionBar()+({Radar:radar,Friends:friends,Locker:locker,Clubs:clubs,Pulse:pulse,Party:party}[section])(list)
+ M.innerHTML=sectionBar()+({Radar:radar,Friends:friends,Locker:locker,Clubs:clubs,Pulse:pulse,Party:party,Explore:exploreGames}[section])(list)
  return
  }
  const options=list.filter(p=>!p.recent&&!state.likes.includes(p.id)&&!state.passed.includes(p.id)&&Object.entries(filter).every(([k,v])=>!v|| (k==='online'?p.online:Array.isArray(p[k])?p[k].includes(v):p[k]===v)))
@@ -49,7 +50,7 @@ function draw(){
  }else if(tab<3){
  let rows=Object.entries(state.rooms).filter(([k,r])=>r.live===(tab===1)).sort((a,b)=>(a[1].start||0)-(b[1].start||0)).map(([k,r])=>{
  let joined=r.members.includes(me.id)
- return `<section class=panel><div class=row>${game(r.game)}<small>${r.members.length}/${r.size} players ${r.live?timing(r):''}</small></div><h2>${E(r.title)}</h2>${eventTools(k,r)}${partyTools(k,r)}<p>${r.members.map(j=>j===me.id?'You':E(people[j].name)).join(' · ')}</p><div class=wrap>${joined&&r.live&&r.start<=Date.now()&&r.members.length>1&&!me.today?act('Check in +40 XP','checkin',k):''}${joined&&r.live&&r.start?B('Add to calendar',`calendarFile('${k}')`):''}${joined?B('Group chat',`openChat('${k}')`,'primary')+act('Leave','leave',k):r.champion?'Finished':r.members.length<r.size?act('Join','join',k,'primary'):'Full'}${r.members.filter(j=>j!==me.id).map(j=>B(E(people[j].name),`more('${j}')`,'bare','Ellipsis')).join('')}</div></section>`}).join('')
+ return `<section class=panel><div class=row>${game(r.game)}<small>${r.members.length}/${r.size} players ${r.live?timing(r):''}</small></div><h2>${E(r.title)}</h2>${eventTools(k,r)}${partyTools(k,r)}<p>${r.members.map(j=>j===me.id?'You':E(people[j].name)).join(' · ')}</p><div class=wrap>${joined&&r.live&&r.start<=Date.now()&&r.members.length>1&&!me.today?act('Check in +40 XP','checkin',k):''}${joined&&r.live&&r.start?B('Add to calendar',`calendarFile('${k}')`):''}${joined?B('Group chat',`openChat('${k}')`,'primary')+act('Leave','leave',k):r.champion?'Finished':r.rounds?'In progress':r.members.length<r.size?act('Join','join',k,'primary'):'Full'}${r.members.filter(j=>j!==me.id).map(j=>B(E(people[j].name),`more('${j}')`,'bare','Ellipsis')).join('')}</div></section>`}).join('')
  M.innerHTML+=rows||'<div class=panel>Start the first group here.</div>'
  }else{
  M.innerHTML+=list.filter(p=>tab===3?p.matched||p.request:state.saved.includes(p.id)).map(p=>`<div class=panel><div class=row><div class=wrap>${avatar(p)}<b>${E(p.name)}<br><small>${p.matched?'Matched':p.invite?'Play invite':p.request?'Team request':'Saved'}</small></b></div><div class=wrap>${p.matched?B('Chat',`openChat('${p.id}')`,'primary'):state.likes.includes(p.id)?'Pending':B('Team up',`choose('like','${p.id}')`,'primary')}${p.request?act('Decline','pass',p.id):''}${tab===4?act('Remove','save',p.id):''}${B('More',`more('${p.id}')`)}</div></div><p>${E(state.logs[p.id]?.at(-1)?.text||p.bio)}</p></div>`).join('')||'<div class=panel>'+(tab===3?'Mutual matches and play invites will appear here.':'Bookmark players in Discover to find them here.')+'</div>'

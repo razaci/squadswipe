@@ -14,6 +14,7 @@ export function purge(db,id){
  for(const [k,r] of Object.entries(db.rooms)){
  for(const key of ['roles','ready','picks'])if(r[key])delete r[key][id]
  if(r.invited)r.invited=r.invited.filter(x=>x!==id)
+ if(r.members.includes(id))delete r.rounds
  if(r.champion===id)delete r.champion
  r.members=r.members.filter(x=>x!==id)
  if(!r.members.length)delete db.rooms[k]
