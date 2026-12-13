@@ -1,0 +1,215 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>SquadSync · SquadSwipe</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:clamp(14px,4vw,48px);max-width:1100px;background:radial-gradient(ellipse at top right,#24314e,transparent 58%),#090f19;color:#f3f6ff;font:16px/1.55 system-ui}a,b,.accent{color:#bbfa74}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}button,select,input,textarea{font:inherit;background:#212d44;color:white;padding:10px 14px;border:1px solid #52607a;border-radius:12px;max-width:100%}button,summary{cursor:pointer;font-weight:650}button:hover{border-color:#bdf977}.go{background:#bdf977;color:#101a20;font-weight:750}small,p{color:#b3bed2}h1,h2,h3,p{margin:8px 0 15px}h1{font-size:clamp(32px,7vw,66px);letter-spacing:-.055em;line-height:1.05;margin-top:32px}section,details,article{border-radius:19px;background:#121c2b;border:1px solid #30405a;margin:16px 0;padding:clamp(15px,3vw,25px);overflow-wrap:anywhere}.hangar{background:radial-gradient(ellipse at top right,#62402f,transparent 70%),repeating-linear-gradient(90deg,#ffffff08 0 1px,transparent 1px 44px),#191c25;border-color:#80513b}.hangar b{color:#ffbb78}.hangar h2{font-size:clamp(32px,6vw,58px);letter-spacing:.045em;line-height:1.05}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}.metric{background:#0a111ba8;padding:14px;border-radius:12px}.metric strong{display:block;font-size:24px}.flex{display:flex;gap:9px;flex-wrap:wrap;align-items:center}textarea{width:100%}label{display:block;margin:10px 0}#preview{width:100%;touch-action:none;cursor:crosshair}img{width:100%;border-radius:14px;max-height:480px;object-fit:contain}#status{position:sticky;bottom:10px;background:#15263a;border-radius:12px;padding:13px;color:#bef89b;box-shadow:0 4px 30px #0006}#status:empty{display:none}code{overflow-wrap:anywhere}article{margin:0;min-width:0}input[type=checkbox]{accent-color:#bbff74}button:disabled{opacity:.5}
+</style>
+<header><a href="https://squadswipe.pages.dev/">← SquadSwipe</a><b>SQUADSYNC / LOCAL</b></header>
+<h1>Ship log & teammates</h1><p>Keep a personal roster on this browser profile. Anyone using this browser profile can see it. No journal, screenshot or player names are sent to SquadSwipe.</p>
+<div id=liveStatus hidden class=metric></div><div id=ships></div><section id=owner hidden><h3>Owner · public ship</h3><label><input type=checkbox id=broadcast> Update the public spotlight from this folder while connected</label><small>Shares the latest ship’s model, name, ID, hull, jump range, capacity and snapshot time. Your last published snapshot stays visible when disconnected.</small><p id=published></p><button id=resetShip>Restore default spotlight</button></section>
+<details id=elite><summary>Connect Elite Dangerous · PC</summary>
+<p>In Chrome or Edge select your Elite Dangerous folder. Keep this tab open to check new journal events every 20 seconds and fuel and cargo every 5 seconds. Reconnect after closing the page. Background tabs can slow checks.</p>
+<code>%USERPROFILE%\Saved Games\Frontier Developments\Elite Dangerous</code>
+<div class=flex><button class=go id=watch>Connect journal folder</button><button id=disconnect hidden>Disconnect</button></div>
+<label>Or import one or more Journal*.log files<input id=logs type=file multiple accept=".log"></label>
+<p id=watchState>Disconnected</p><small>Reads loadouts, friend status, wing and multicrew events. Does not import NPC messages, coordinates or chat. Journal friends are historical contacts, not proof of a shared game.</small>
+<label>Add your own ship screenshot on this device <input type=file accept="image/*" id=shipPic></label><button onclick="delete db.image;save();render()">Remove screenshot</button>
+</details>
+<section><div class=row><h2>Find my teammates</h2><select id=game aria-label="Choose a game"></select></div>
+<div id=webOnly><p>Choose a scoreboard screenshot or share just your game window. Drag a box around the teammate names only. Exclude your own name, opponents and chat.</p>
+<div class=flex><button class=go id=connect>Choose game window</button><button id=stop hidden>Stop sharing</button><button onclick="el('picture').click()">Open screenshot</button><input id=picture hidden type=file accept="image/*"></div>
+<video id=video muted playsinline hidden></video><canvas id=preview hidden></canvas>
+<div id=controls hidden><p id=area>Drag to select names.</p><div class=flex><button id=read>Read names</button><label id=autoLabel><input id=auto type=checkbox> Scan selection every 15 seconds</label></div></div>
+<p><small>Only use window sharing where the game allows it. Text recognition works best with clear Latin lettering. Check every name before saving. It cannot identify who is a teammate.</small></p></div>
+<label>Review names or paste a list · one per line<textarea rows=4 maxlength=3500 id=names placeholder="Teammate name"></textarea></label><button class=go id=add>Make private cards</button></section>
+<div class=row><h2 id=count>My players</h2><select id=filter aria-label="Filter roster"><option>All games</option></select><label><input type=checkbox id=saved> Favorites only</label></div>
+<p id=findCrew><a href="/#crew" target=_blank rel=noopener>Find possible profiles in SquadSwipe ↗</a> · Sign in first</p><div class=grid id=cards></div><p>These are personal notes, not registered profiles. Display names can be shared by different people. Verify names in the game before sending an invite.</p>
+<div class=flex><button id=clear>Clear local records</button><a href="https://squadswipe.pages.dev/sync">Open online companion</a></div>
+<div role=status id=status></div>
+<script>
+const games=/*GAME_LIST*/,el=id=>document.getElementById(id),say=t=>el('status').textContent=t,E=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+/*PARSER*/
+const seed=/*PRIVATE*/null,storeKey='squadsync-v1'
+let connected={ships:{},players:{}},db=seed||{ships:{},players:{}},dir=null,files=new Map(),reading=false
+try{db=JSON.parse(localStorage.getItem(storeKey))||db}catch{}
+function save(){try{localStorage.setItem(storeKey,JSON.stringify(db))}catch{say('Storage full or unavailable. New changes are temporary.')}}
+function options(select,list){for(const name of list)el(select).add(new Option(name,name))}
+options('game',games);options('filter',games)
+el('game').value=games.includes(db.game)?db.game:'Elite Dangerous'
+let featured={name:'WARBIRD',model:'Federal Corvette',ident:'RAZACI',jump:14.492412,cargo:256,hull:1,at:Date.parse('2026-12-12T17:21:35Z')}
+function render(){
+ const fleet=Object.values(db.ships).sort((a,b)=>b.at-a.at)
+ const ship=fleet[0]||featured
+ const metric=(title,value)=>`<div class=metric><small>${title}</small><strong>${E(value)}</strong></div>`
+ el('ships').innerHTML=`<section class=hangar><b>ELITE DANGEROUS / ${fleet.length?'LAST RECORDED SHIP':'FEATURED SHIP'}</b><h2>${E(ship.name||ship.model)}</h2><h3>${E(ship.model)} · ${E(ship.ident||'No ID')}</h3>${db.image?.startsWith('data:image/jpeg;base64,')?`<img src="${E(db.image)}" alt="My ship screenshot">`:''}<div class=grid>${metric('Jump range',ship.jump!=null?Number(ship.jump).toFixed(2)+' ly':'—')}${metric('Cargo capacity',ship.cargo!=null?ship.cargo+' t':'—')}${metric('Hull at log time',ship.hull!=null?Math.round(ship.hull*100)+'%':'—')}</div><p>${new Date(ship.at).toLocaleString()} · ${fleet.length?'Journal snapshot':'Community spotlight · connect to see yours'}</p>${fleet.slice(1).map(s=>'<div>'+E(s.model)+' · '+E(s.name)+' · '+E(s.ident)+'</div>').join('')}</section>`
+ const rows=Object.entries(db.players).filter(([,p])=>(el('filter').selectedIndex===0||p.game===el('filter').value)&&(!el('saved').checked||p.star)).sort((a,b)=>b[1].at-a[1].at)
+ el('count').textContent='My players · '+rows.length
+ el('cards').innerHTML=rows.map(([,p],i)=>`<article><small>${E(p.game)} · ${E(p.source)}</small><h2>${E(p.name)}</h2><small>${new Date(p.at).toLocaleDateString()}</small><label>Private note<input maxlength=160 value="${E(p.note)}"></label><div class=flex><button>${p.star?'★ Saved':'☆ Save'}</button><button>Copy name</button><button>Remove</button></div></article>`).join('')||'<p>No contacts in this view yet.</p>'
+ Array.from(el('cards').children).forEach((card,i)=>{
+ if(!rows[i])return
+ const [k,p]=rows[i],buttons=card.querySelectorAll('button')
+ card.querySelector('input').oninput=e=>{p.note=e.target.value;save()}
+ buttons[0].onclick=()=>{p.star=!p.star;save();render()}
+ buttons[1].onclick=()=>navigator.clipboard.writeText(p.name).then(()=>say('Copied name')).catch(()=>prompt('Copy name',p.name))
+ buttons[2].onclick=()=>{delete db.players[k];save();render()}
+ })
+}
+el('saved').onchange=el('filter').onchange=render
+el('add').onclick=()=>{
+ const names=el('names').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
+ if(!names.length)return say('Add a name first.')
+ for(const name of names)remember(db,el('game').value,name,'Reviewed')
+ el('names').value='';el('filter').value=el('game').value;el('saved').checked=false;save();render();say('Saved to your private list.')
+}
+async function load(filesList,handle){
+ let n=0
+ for(const file of filesList.sort((a,b)=>a.name.localeCompare(b.name))){
+ if(!/^journal.*\.log$/i.test(file.name)||files.get(file.name)===file.lastModified)continue
+ const text=await file.text()
+ if(handle&&dir!==handle)return
+ if(handle)parseElite(text,connected);parseElite(text,db);files.set(file.name,file.lastModified);n++
+ }
+ if(n){save();render();say('Journal updated · '+new Date().toLocaleTimeString())}
+ if(handle&&dir===handle)await publishShip()
+ el('watchState').textContent=(dir?'Watching · ':'Imported · ')+files.size+' journals · checked '+new Date().toLocaleTimeString()
+}
+async function poll(){
+ if(!dir||reading)return
+ const handle=dir;reading=true
+ try{const list=[];for await(const entry of handle.values())if(entry.kind==='file'&&/^journal.*\.log$/i.test(entry.name))list.push(await entry.getFile())
+ if(dir===handle)await load(list,handle)
+ }catch{say('Cannot read folder. Reconnect or choose journal files.')}finally{reading=false}
+}
+el('watch').onclick=async()=>{try{const picked=await window.showDirectoryPicker({mode:'read'});disconnect();dir=picked;connected={ships:{},players:{}};files.clear();el('disconnect').hidden=false;liveStatus();await poll()}catch(e){if(e.name!=='AbortError')say('Choose journal files instead on this browser.')}}
+el('watch').disabled=!window.showDirectoryPicker
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
+async function liveStatus(){
+ const handle=dir
+ if(!handle)return
+ try{
+ const file=await (await handle.getFileHandle('Status.json')).getFile()
+ const status=JSON.parse((await file.text()).replace(/^\uFEFF/,''))
+ if(dir!==handle)return
+ const time=Date.parse(status.timestamp)||file.lastModified
+ const fields=[Number.isFinite(status.Fuel?.FuelMain)?'Main fuel '+status.Fuel.FuelMain.toFixed(1)+' t':'',Number.isFinite(status.Cargo)?'Cargo '+status.Cargo+' t':''].filter(Boolean)
+ el('liveStatus').hidden=!fields.length
+ el('liveStatus').textContent=(Date.now()-time<60000?'Recent flight data':'Last flight data')+' · '+new Date(time).toLocaleString()+' · '+fields.join(' · ')+' · Private'
+ }catch{if(dir===handle)el('liveStatus').hidden=true}
+}
+setInterval(liveStatus,5000)
+function disconnect(){dir=null;el('liveStatus').hidden=true;el('broadcast').checked=false;el('disconnect').hidden=true;el('watchState').textContent='Disconnected'}
+el('disconnect').onclick=disconnect
+setInterval(poll,20000)
+el('logs').onchange=e=>load([...e.target.files]).catch(()=>say('Could not read file.'))
+el('shipPic').onchange=async e=>{
+ const image=await createImageBitmap(e.target.files[0]),c=document.createElement('canvas'),s=Math.min(1,1280/image.width,900/image.height)
+ c.width=image.width*s;c.height=image.height*s;c.getContext('2d').drawImage(image,0,0,c.width,c.height);image.close();db.image=c.toDataURL('image/jpeg',.82);save();render()
+}
+render()
+
+const preview=el('preview'),video=el('video'),ctx=preview.getContext('2d')
+let source,stream,box,anchor,worker,busy=false,revision=0
+function stop(){
+ revision++;el('auto').checked=false
+ stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null
+ if(source&&source!==video)source.close()
+ source=box=anchor=null;preview.width=1;preview.hidden=el('controls').hidden=el('stop').hidden=true
+}
+function show(input){
+ source=input;preview.width=input.videoWidth||input.width;preview.height=input.videoHeight||input.height
+ el('autoLabel').hidden=!stream;preview.hidden=el('controls').hidden=false
+ el('area').textContent='Drag to select names.';draw()
+}
+function draw(){
+ if(!source)return
+ ctx.drawImage(source,0,0,preview.width,preview.height)
+ if(box){ctx.strokeStyle='#bcff77';ctx.lineWidth=Math.max(2,preview.width/400);ctx.strokeRect(...box)}
+}
+function pos(e){const r=preview.getBoundingClientRect();return [Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*preview.width),Math.round(Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))*preview.height)]}
+preview.onpointerdown=e=>{preview.setPointerCapture(e.pointerId);revision++;anchor=pos(e);box=null;el('auto').checked=false}
+preview.onpointermove=e=>{
+ if(!anchor)return
+ const [x,y]=pos(e),[a,b]=anchor
+ box=[Math.min(x,a),Math.min(y,b),Math.abs(x-a),Math.abs(y-b)];draw()
+}
+preview.onpointerup=e=>{preview.onpointermove(e);anchor=null;el('area').textContent='Check that only teammate names are selected.'}
+el('connect').onclick=async()=>{
+ stop()
+ try{
+ stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:3},audio:false})
+ stream.getVideoTracks()[0].onended=stop;video.srcObject=stream;el('stop').hidden=false;await video.play();show(video)
+ }catch{stop();say('Window sharing unavailable or cancelled. Use a screenshot instead.')}
+}
+el('stop').onclick=stop
+el('picture').onchange=async e=>{stop();try{show(await createImageBitmap(e.target.files[0]))}catch{say('Could not open image.')}}
+el('game').onchange=()=>{stop();el('names').value='';db.game=el('game').value;save()}
+setInterval(()=>{if(stream&&source===video)draw()},700)
+window.addEventListener('pagehide',stop)
+async function scan(){
+ if(busy)return
+ if(!box||box[2]<12||box[3]<8||!source){el('auto').checked=false;return say('Drag a rectangle around the names first.')}
+ const rev=revision
+ busy=true
+ try{
+ const c=document.createElement('canvas'),s=Math.min(2,1800/box[2],1600/box[3])
+ c.width=box[2]*s;c.height=box[3]*s
+ const g=c.getContext('2d')
+ g.filter='grayscale(1) contrast(170%)';g.drawImage(source,...box,0,0,c.width,c.height)
+ const pixels=g.getImageData(0,0,c.width,c.height).data
+ let bright=0
+ for(let i=0;i<pixels.length;i+=16)bright+=pixels[i]
+ if(bright*16/pixels.length<120){g.filter='invert(1)';g.drawImage(c,0,0)}
+ if(!worker){
+ say('Starting on-device reader…')
+ await new Promise((resolve,reject)=>{const t=document.createElement('script');t.src='/reader/tesseract.min.js';t.onload=resolve;t.onerror=reject;document.head.append(t)})
+ const base=location.origin+'/reader'
+ worker=await Tesseract.createWorker('eng',1,{workerPath:base+'/worker.min.js',corePath:base+'/tesseract-core-lstm.wasm.js',langPath:base,workerBlobURL:false})
+ await worker.setParameters({tessedit_pageseg_mode:'6'})
+ }
+ if(rev!==revision)return
+ say('Reading selection…')
+ const result=await worker.recognize(c)
+ if(rev!==revision)return
+ const lines=[...new Set((el('names').value+'\n'+result.data.text).split(/\r?\n/).map(t=>t.trim()).filter(t=>t.length>=2&&t.length<=64))]
+ el('names').value=lines.slice(0,60).join('\n')
+ say(lines.length?'Check the names below before saving.':'No names read. Try a tighter selection.')
+ }catch{say('Reader unavailable. Paste names instead.');el('auto').checked=false}finally{busy=false}
+}
+el('read').onclick=scan
+el('auto').onchange=()=>{if(el('auto').checked)scan()}
+setInterval(()=>{if(stream&&el('auto').checked)scan()},15000)
+el('clear').onclick=()=>{if(confirm('Remove this browser’s private cards, ship snapshots and photo?')){disconnect();stop();files.clear();db={ships:{},players:{}};save();render();say('Local records cleared.')}}
+if(location.protocol==='file:'){el('webOnly').hidden=true;el('findCrew').hidden=true}
+else{
+ fetchSync('syncAccess').then(r=>{el('owner').hidden=!r?.owner}).catch(()=>{})
+ refreshShip();setInterval(refreshShip,60000)
+}
+let lastShip=''
+async function fetchSync(a,data){
+ const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,data})})
+ return res.json()
+}
+async function refreshShip(){
+ if(Object.keys(db.ships).length||document.hidden)return
+ try{const result=await fetchSync('spotlight');if(result?.ship&&result.ship.at!==featured.at){featured=result.ship;render()}}catch{}
+}
+async function publishShip(){
+ if(!dir||!el('broadcast').checked)return
+ const ship=Object.values(connected.ships).sort((a,b)=>b.at-a.at)[0]
+ if(!ship)return say('No journal loadout detected yet.')
+ const {at,model,name,ident,jump,cargo,hull}=ship
+ const packet={at,model,name,ident,jump,cargo,hull}
+ if(JSON.stringify(packet)===lastShip)return
+ try{
+ const r=await fetchSync('flagship',packet)
+ if(!r?.ok){el('broadcast').checked=false;return say(r?.error||'Sign in again to publish ship updates.')}
+ lastShip=JSON.stringify(packet);el('published').textContent='Published '+name+' · '+new Date().toLocaleTimeString()
+ }catch{say('Public update failed. Will retry while connected.')}
+}
+el('broadcast').onchange=()=>{
+ if(!dir){el('broadcast').checked=false;el('elite').open=true;return say('Connect your journal folder first.')}
+ publishShip()
+}
+el('resetShip').onclick=async()=>{
+ el('broadcast').checked=false
+ if((await fetchSync('flagship',null))?.ok){lastShip='';el('published').textContent='Default spotlight restored.'}
+}
+</script></html>

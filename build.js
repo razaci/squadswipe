@@ -9,3 +9,8 @@ fs.writeFileSync('dist/index.html',html)
 for(const name of ['_redirects','feed.js','squad-banner.png','icon192.png','icon512.png','manifest.webmanifest','Lucide-LICENSE.txt','sw.js'])fs.copyFileSync(name,'dist/'+name)
 fs.writeFileSync('dist/_routes.json',JSON.stringify({version:1,include:['/api'],exclude:[]}))
 
+
+const gameList=read('src/base.html').match(/const games=(\[.*?\]), styles=/)[1]
+const sync=read('sync.html').replace('/*GAME_LIST*/',()=>gameList).replace('/*PARSER*/',()=>read('journal.js'))
+fs.writeFileSync('dist/sync.html',sync)
+fs.cpSync('reader','dist/reader',{recursive:true})

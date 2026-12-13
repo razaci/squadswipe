@@ -26,6 +26,12 @@ export async function onRequestPost({request,env}){
  if(!session.access_token)return fail('Check your email to confirm, then sign in and finish your profile.')
  token=session.access_token;cookie(token,session.expires_in||3600)
  }
+ if(a==='spotlight'){
+ const response=await fetch(url+'/rest/v1/squad_records?bucket=eq.users&doc->flagship=not.is.null&select=ship:doc->flagship&limit=1',{headers:{apikey:key}})
+ if(!response.ok)return fail('Spotlight temporarily unavailable.')
+ const ship=(await response.json())[0]?.ship
+ return reply({ship:ship?publicShip(ship):null})
+ }
  if(!token)return reply(null)
  const who=await auth('user',null,token)
  if(!who.ok){if(who.status>=500)return fail('Sign-in service unavailable.');cookie();return reply(null)}
@@ -38,6 +44,7 @@ export async function onRequestPost({request,env}){
  return res.json()
  }
  const admin=user.app_metadata?.squad_admin===true
+ if(a==='syncAccess')return reply({owner:admin,name:user.id?'Signed in':''})
  if(a==='deleteAccount'){
  if(!password||typeof password!=='string')return fail('Enter your password.')
  const check=await auth('token?grant_type=password',{email:user.email,password})
@@ -58,6 +65,14 @@ export async function onRequestPost({request,env}){
  }else if(!u){
  if(!['register','profile'].includes(a))return reply({onboard:true})
  db.users[id]=account(valid(data));db.users[id].founding=Object.keys(db.users).length<=100
+ }else if(a==='flagship'){
+ if(!admin)return fail('Moderator access required.')
+ if(data===null)delete u.flagship
+ else{
+ const ship=publicShip(data)
+ if(!ship.model||!ship.at||ship.at>Date.now()+300000)return fail('Check ship snapshot.')
+ u.flagship=ship
+ }
  }else if(a==='command'){
  if(!admin)return fail('Moderator access required.')
  if(j==='settings'){
@@ -78,6 +93,7 @@ export async function onRequestPost({request,env}){
  }else if(touch)u.seen=Date.now()
  const changes=delta(before,db)
  if(changes.length&&!await rpc('apply',{expected:row.rev,changes,notify_clients:!!a&&!['read','login','save','pass','undo','reset'].includes(a)}))continue
+ if(a==='flagship')return reply({ok:true})
  if(a==='deleteAccount'){
  const deleted=await fetch(url+'/auth/v1/admin/users/'+user.id,{method:'DELETE',headers:{apikey:key}})
  cookie()
@@ -94,3 +110,9 @@ export async function onRequestPost({request,env}){
  }catch(e){return fail(/^(Check |Invalid image|Select up|Choose a future|Player or lobby|Already |Join |No open|This |Please |Only |Cannot )/.test(e.message)?e.message:'Request failed. Try again.')}
 }
 
+
+function publicShip(d){
+ const str=v=>typeof v==='string'?v.slice(0,55):''
+ const num=v=>Number.isFinite(v)&&v>=0&&v<1e14?v:null
+ return {model:str(d.model),name:str(d.name),ident:str(d.ident),jump:num(d.jump),cargo:num(d.cargo),hull:num(d.hull),at:num(d.at)}
+}

@@ -152,3 +152,11 @@ test('signals hide unilateral picks, respect blocks and require both players',()
  assert.equal(view(db,'u1').signals.pairs.length,0)
  assert.throws(()=>pick('u1','u2'))
 })
+test('only admin can broadcast and ship fields exclude private contacts',async()=>{
+ const data={name:'Sample',model:'Ship',at:Date.now(),players:['Hidden'],callsign:'Hidden',location:'Hidden'}
+ assert((await call('a','flagship',undefined,data)).error)
+ assert((await call('c','flagship',undefined,data)).ok)
+ const ship=Object.values(row.payload.users).find(u=>u.flagship).flagship
+ assert.equal(ship.name,'Sample')
+ assert(!JSON.stringify(ship).includes('Hidden'))
+})

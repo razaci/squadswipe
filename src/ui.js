@@ -133,7 +133,7 @@ function loginPage(){
  <h1>Everyone’s offline.<br>You’ve got two hours.<br><em>Who’s in?</em></h1>
  <p>Need a third for ranked or a co-op partner who won’t skip the cutscenes? Find players who share your games, your schedule, and your idea of a good time.</p>
  <p>Swipe right to team up. When you both say yes, chat opens. Start a lobby tonight or plan your next session.</p>
- <div class="wrap">${B('Create account','profile(true)','primary','Gamepad2')}<a href="/?demo">Try the demo ↗</a></div></section>
+ <div class="wrap">${B('Create account','profile(true)','primary','Gamepad2')}<a href="/sync">SquadSync ↗</a><a href="/?demo">Try the demo ↗</a></div></section>
  <section class="panel"><h2>Sign in</h2><form>${credentials}<button class=primary>Sign in</button></form>
  <small>Email addresses are unverified and password resets are unavailable.</small>${B('Privacy & community rules','rules()','bare')}<p id=error></p></section></div></div>`
  M.querySelector('form').onsubmit=e=>{e.preventDefault();tab=0;sync('login',undefined,null,Object.fromEntries(new FormData(e.target)))}

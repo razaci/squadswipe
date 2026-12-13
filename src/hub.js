@@ -66,7 +66,7 @@ function personalize(f){
 let section='',radarGame='',tonight=false
 function sectionBar(){
  const options=[['Signals','Signals','Sparkles'],['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users'],['Pulse','Activity','Sparkles'],['Party','Party Finder','Gamepad2'],['Explore','Explore','Target']]
- return (state.news?'<section class=sheet>'+E(state.news)+'</section>':'')+'<div class=clubBar>'+options.map(([k,t,i])=>B(k==='Signals'&&state.signals?.pairs.length?t+' · '+state.signals.pairs.length:t,`hub('${k}')`,section===k?'active':k==='Signals'?'primary':'',i)).join('')+'</div>'
+ return (state.news?'<section class=sheet>'+E(state.news)+'</section>':'')+'<div class=clubBar><a class=badge href=/sync target=_blank rel=noopener>SquadSync ↗</a>'+options.map(([k,t,i])=>B(k==='Signals'&&state.signals?.pairs.length?t+' · '+state.signals.pairs.length:t,`hub('${k}')`,section===k?'active':k==='Signals'?'primary':'',i)).join('')+'</div>'
 }
 function hub(k){closeBox();section=section===k?'':k;draw()}
 function tonightRange(start,end){
@@ -137,6 +137,7 @@ let sharedOnce=false
 function openShared(){
  if(sharedOnce)return
  sharedOnce=true
+ if(location.hash==='#crew')setTimeout(crewSearch,0)
  const id=new URLSearchParams(location.search).get('player')
  if(id&&Object.hasOwn(people,id))setTimeout(()=>more(id),0)
 }
@@ -235,4 +236,12 @@ function encoreTools(k,r){
  const vote=state.signals?.encores[k]
  if(!vote)return ''
  return `<div class=sheet><b>${vote.all?'Everyone wants another round!':'One more round?'}</b><p>${vote.all?'Plan it in group chat.':'Private for up to 30 minutes. Only unanimous agreement is shown.'}</p>${act(vote.own?'Withdraw Encore':'Vote Encore','encore',k)}</div>`
+}
+
+function crewSearch(){
+ let entries=[]
+ try{entries=Object.values(JSON.parse(localStorage.getItem('squadsync-v1')||'{}').players||{})}catch{}
+ const norm=x=>String(x).trim().toLowerCase()
+ const matches=Object.values(people).filter(p=>entries.some(e=>p.games.includes(e.game)&&[p.name,...Object.values(p.handles||{})].some(v=>norm(v)===norm(e.name))))
+ modal('Possible teammates','<p>Same game and matching name or handle. Verify identities in game. Contacts stay on this device.</p>'+matches.map(p=>B(E(p.name),`more('${p.id}')`)).join('')+(matches.length?'':'<p>No visible profiles matched your cards yet.</p>'))
 }
