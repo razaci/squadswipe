@@ -65,7 +65,7 @@ function personalize(f){
 
 let section='',radarGame='',tonight=false
 function sectionBar(){
- const options=[['Signals','Signals','Sparkles'],['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users'],['Pulse','Activity','Sparkles'],['Party','Party Finder','Gamepad2'],['Explore','Explore','Target']]
+ const options=[['Toons','My Toons','Gamepad2'],['Signals','Signals','Sparkles'],['Radar','Squad Radar','Target'],['Friends','Friends','Users'],['Locker','Rewards','Trophy'],['Clubs','Communities','Users'],['Pulse','Activity','Sparkles'],['Party','Party Finder','Gamepad2'],['Explore','Explore','Target']]
  return (state.news?'<section class=sheet>'+E(state.news)+'</section>':'')+'<div class=clubBar><a class=badge href=/sync target=_blank rel=noopener>SquadSync ↗</a>'+options.map(([k,t,i])=>B(k==='Signals'&&state.signals?.pairs.length?t+' · '+state.signals.pairs.length:t,`hub('${k}')`,section===k?'active':k==='Signals'?'primary':'',i)).join('')+'</div>'
 }
 function hub(k){closeBox();section=section===k?'':k;draw()}
@@ -128,7 +128,7 @@ function callInvite(){
  if(confirm('Send a Jitsi Meet link in this chat? Anyone with the link can join. Calls open on Jitsi, which may ask the host to sign in.'))sync('msg',chat,'https://meet.jit.si/SquadSwipe-'+crypto.randomUUID())
 }
 function identityLine(p){
- return '<div class=wrap>'+[p.goal,p.comms,p.cross,Number.isInteger(p.zone)?'UTC '+(p.zone>=0?'+':'')+p.zone/60:null].filter(Boolean).map(x=>'<small>'+E(x)+'</small>').join('')+'</div>'+(p.headline?'<p>'+E(p.headline)+'</p>':'')+(p.achievement?'<p>🏆 '+E(p.achievement)+'</p>':'')
+ return (p.toon?'<p class=toonTag>'+E(p.toon.name)+' · '+E(p.toon.game)+' · '+E(p.toon.role)+'</p>':'')+'<div class=wrap>'+[p.goal,p.comms,p.cross,Number.isInteger(p.zone)?'UTC '+(p.zone>=0?'+':'')+p.zone/60:null].filter(Boolean).map(x=>'<small>'+E(x)+'</small>').join('')+'</div>'+(p.headline?'<p>'+E(p.headline)+'</p>':'')+(p.achievement?'<p>🏆 '+E(p.achievement)+'</p>':'')
 }
 function historyBox(){
  modal('Swipe history',[...state.passed,...state.likes].reverse().filter(id=>people[id]).map(id=>`<div class=sheet>${E(people[id].name)} · ${people[id].recent?'Cooling off for a week':state.passed.includes(id)?B('Second chance',`sync('revisit','${id}');closeBox()`):B('View',`more('${id}')`)}</div>`).join('')||'No swipes yet.')
@@ -136,6 +136,7 @@ function historyBox(){
 let sharedOnce=false
 function openShared(){
  if(sharedOnce)return
+ if(location.hash==='#toons')section='Toons'
  sharedOnce=true
  if(location.hash==='#crew')setTimeout(crewSearch,0)
  const id=new URLSearchParams(location.search).get('player')

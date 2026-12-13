@@ -5,13 +5,13 @@ function mutual(db,id,j){return db.users[id].likes.includes(j)&&db.users[j].like
 function view(db,id){
  const u=db.users[id],people={},logs={},rooms={}
  for(const [j,v] of Object.entries(db.users))if(j!==id&&visible(db,id,j)&&(!v.p.hidden||mutual(db,id,j)||Object.values(db.rooms).some(r=>r.end>Date.now()&&r.members.includes(j)&&r.members.includes(id)))){
- const asked=!!v.friends?.includes(id),sent=!!u.friends?.includes(j);people[j]={recent:(u.cooldown?.[j]||0)>Date.now(),asked,sent,friend:asked&&sent,...v.p,...progress(db,j),id:j,online:!v.p.invisible&&Date.now()-v.seen<65000||!!v.bot,matched:mutual(db,id,j),request:v.likes.includes(id)&&!u.likes.includes(j)&&!u.passed.includes(j),invite:v.invites.includes(id)&&!u.passed.includes(j),stars:Object.values(db.users).filter(x=>x.votes.includes(j)).length}
+ const asked=!!v.friends?.includes(id),sent=!!u.friends?.includes(j);people[j]={recent:(u.cooldown?.[j]||0)>Date.now(),asked,sent,friend:asked&&sent,...v.p,toon:v.toons?.find(t=>t.id===v.activeToon),...progress(db,j),id:j,online:!v.p.invisible&&Date.now()-v.seen<65000||!!v.bot,matched:mutual(db,id,j),request:v.likes.includes(id)&&!u.likes.includes(j)&&!u.passed.includes(j),invite:v.invites.includes(id)&&!u.passed.includes(j),stars:Object.values(db.users).filter(x=>x.votes.includes(j)).length}
  if(people[j].matched)logs[j]=db.logs[pair(id,j)]||[]
  }
  for(const [k,r] of Object.entries(db.rooms))if(r.members.every(j=>visible(db,id,j))&&r.end>Date.now()){
  if(r.private&&!r.members.includes(id)&&!r.invited?.includes(id))continue; if(!r.members.includes(id)&&r.members.some(j=>!people[j]))continue;rooms[k]=r.members[0]===id?r:{...r,invited:undefined};if(r.members.includes(id))logs[k]=db.logs[k]||[]
  }
- return {signals:signalView(db,id,people,rooms),posts:communityView(db,id,people),read:u.read||{},me:{...u.p,...progress(db,id),id},people,logs,rooms,likes:u.likes,passed:u.passed,saved:u.saved,votes:u.votes}
+ return {signals:signalView(db,id,people,rooms),posts:communityView(db,id,people),read:u.read||{},toons:u.toons||[],me:{...u.p,toon:u.toons?.find(t=>t.id===u.activeToon),...progress(db,id),id},people,logs,rooms,likes:u.likes,passed:u.passed,saved:u.saved,votes:u.votes}
 }
 function valid(p){
  if(!p||!/^[-a-zA-Z0-9_]{2,20}$/.test(p.name)||typeof p.bio!='string'||p.bio.length>180||![0,1,2,3].includes(p.pic)||!['games','styles','times'].every(k=>Array.isArray(p[k])&&p[k].length&&p[k].every(t=>typeof t=='string'&&t.length<40&&t.length))||!['platform','region','skill','mic'].every(k=>typeof p[k]=='string'&&p[k].length<40))throw Error('Check your profile fields.')
@@ -23,6 +23,7 @@ function update(db,id,{a,j,data}){
  const u=db.users[id],v=db.users[j],r=db.rooms[j],add=k=>{if(!u[k].includes(j))u[k].push(j)},remove=k=>u[k]=u[k].filter(x=>x!==j)
  u.seen=Date.now()
  if(!a)return
+ if(['collect','equip','retire'].includes(a))return toonAction(db,u,a,data)
  if(a==='tune'||a==='encore'||a==='exchange')return tune(db,id,a,j,data)
  if(['post','react','removePost','ready','pickGame','beacon','officer','inviteMember','again','keep','weekly'].includes(a))return socialize(db,id,a,j,data)
  if(a==='read'){
@@ -226,4 +227,22 @@ function tune(db,id,a,j,d){
  if([id,j].some(x=>Object.values(db.rooms).filter(r=>r.duo&&r.end>now&&r.members.includes(x)).length>=3))throw Error('Please leave a previous duo first.')
  db.rooms['r'+(++db.seq)]={duo:true,private:true,title:s.mode+' · '+s.offer+' + '+s.need,game:s.game,start:now,end:Math.min(s.end,v.signal.end),size:2,members:[id,j],live:true}
  delete u.signal;delete v.signal
+}
+const toonMarks=['✦','◈','☄','♜','⚡','☽','♞','▲']
+function toonAction(db,u,a,d){
+ const list=u.toons??=[]
+ if(a==='collect'){
+ const clean=(s,n)=>typeof s==='string'?s.trim().slice(0,n):''
+ const game=clean(d?.game,48),name=clean(d?.name,48),role=clean(d?.role,48),hero=clean(d?.hero,55)
+ if(!name||!game||!role||!toonMarks.includes(d?.mark))throw Error('Check your character details.')
+ if(list.length>=100)throw Error('Please remove a character before adding another.')
+ if(list.some(t=>t.name===name&&t.game===game&&t.hero===hero))throw Error('Already in your collection.')
+ list.unshift({id:++db.seq,name,game,role,hero,mark:d.mark})
+ return
+ }
+ if(a==='equip'&&d===null){delete u.activeToon;return}
+ const t=list.find(t=>t.id===d)
+ if(!t)throw Error('Check your collection.')
+ if(a==='equip')u.activeToon=t.id
+ else{u.toons=list.filter(t=>t.id!==d);if(u.activeToon===d)delete u.activeToon}
 }
